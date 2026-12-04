@@ -26,6 +26,12 @@ const ai = (over: Partial<AiStatus> = {}): AiStatus => ({
 });
 const row = async (text: string) =>
   (await screen.findByText(text, { selector: "strong" })).closest("li") as HTMLElement;
+/** The word's line, with its details open. */
+const open = async (text: string) => {
+  const r = await row(text);
+  await userEvent.click(within(r).getByRole("button", { name: `Szczegóły słówka ${text}` }));
+  return r;
+};
 
 describe("AI pipeline in the chapter page", () => {
   test("a processing word shows w toku and the chapter refreshes until it is done", async () => {
@@ -77,7 +83,7 @@ describe("AI pipeline in the chapter page", () => {
   test("the AI buttons call their endpoints and update the row", async () => {
     const api = fakeApi({ chapter: vi.fn(async () => detail([complete()])) });
     render(<ChapterPage api={api} chapterId={1} onBack={() => {}} />);
-    const r = await row("cat");
+    const r = await open("cat");
     await userEvent.click(within(r).getByRole("button", { name: "Szukaj obrazków ponownie" }));
     await userEvent.click(within(r).getByRole("button", { name: "Wygeneruj obrazek AI" }));
     await userEvent.click(within(r).getByRole("button", { name: "Wygeneruj wymowę ponownie" }));
@@ -92,7 +98,7 @@ describe("AI pipeline in the chapter page", () => {
     render(
       <ChapterPage api={fakeApi({ chapter: vi.fn(async () => detail([busy])) })} chapterId={1} onBack={() => {}} />,
     );
-    const r = await row("cat");
+    const r = await open("cat");
     expect(within(r).getByRole("button", { name: "Wygeneruj wymowę ponownie" })).toBeDisabled();
     expect(within(r).getByRole("button", { name: "Szukaj obrazków ponownie" })).toBeEnabled();
   });
@@ -100,8 +106,8 @@ describe("AI pipeline in the chapter page", () => {
   test("new pronunciation for an approved word asks first; new pictures do not", async () => {
     const api = fakeApi({ chapter: vi.fn(async () => detail([complete({ status: "approved" })])) });
     render(<ChapterPage api={api} chapterId={1} onBack={() => {}} />);
-    const r = await row("cat");
-    await userEvent.click(within(r).getByText("Obrazek i nagranie"));
+    await userEvent.click(await screen.findByText("Zatwierdzone (1)"));
+    const r = await open("cat");
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     await userEvent.click(within(r).getByRole("button", { name: "Wygeneruj obrazek AI" }));
     expect(api.generateImage).toHaveBeenCalledWith(10);
@@ -118,13 +124,13 @@ describe("AI pipeline in the chapter page", () => {
     render(
       <ChapterPage api={fakeApi({ chapter: vi.fn(async () => detail([busy])) })} chapterId={1} onBack={() => {}} />,
     );
-    expect(within(await row("cat")).getByRole("button", { name: "Zatwierdź" })).toBeDisabled();
+    expect(within(await open("cat")).getByRole("button", { name: "Zatwierdź" })).toBeDisabled();
   });
 
   test("the budget banner is read again after an AI action", async () => {
     const api = fakeApi({ chapter: vi.fn(async () => detail([complete()])) });
     render(<ChapterPage api={api} chapterId={1} onBack={() => {}} />);
-    const r = await row("cat");
+    const r = await open("cat");
     await vi.waitFor(() => expect(api.aiStatus).toHaveBeenCalledTimes(1));
     await userEvent.click(within(r).getByRole("button", { name: "Wygeneruj obrazek AI" }));
     await vi.waitFor(() => expect(api.aiStatus).toHaveBeenCalledTimes(2));
@@ -146,7 +152,7 @@ describe("AI pipeline in the chapter page", () => {
       .mockResolvedValue(detail([complete()]));
     const api = fakeApi({ chapter });
     render(<ChapterPage api={api} chapterId={1} onBack={() => {}} />);
-    const r = await row("cat");
+    const r = await open("cat");
     await act(() => vi.advanceTimersByTimeAsync(3000)); // the poll is now waiting for the server
     expect(chapter).toHaveBeenCalledTimes(2);
     await userEvent.click(within(r).getByRole("button", { name: "Wygeneruj obrazek AI" }));

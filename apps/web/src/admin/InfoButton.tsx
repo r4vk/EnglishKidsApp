@@ -2,10 +2,22 @@ import type { AssetSource } from "@ek/shared";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 /**
- * A small ⓘ that opens a bubble on tap (an iPad has no hover). Esc, a tap outside or a second tap closes it.
- * Details that are stored but rarely needed (licence, author, AI score) live here instead of on the page.
+ * A button that opens a bubble on tap (an iPad has no hover). Esc, a tap outside or a second tap closes it.
+ * `children` may take `close`, for menus whose items should close the bubble.
  */
-export function InfoButton({ label, children }: { label: string; children: ReactNode }) {
+export function Popover({
+  label,
+  buttonText,
+  className,
+  role = "dialog",
+  children,
+}: {
+  label: string;
+  buttonText: ReactNode;
+  className: string;
+  role?: "dialog" | "menu";
+  children: ReactNode | ((close: () => void) => ReactNode);
+}) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
   const id = useId();
@@ -15,7 +27,7 @@ export function InfoButton({ label, children }: { label: string; children: React
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
-    const onDown = (e: PointerEvent | MouseEvent) => {
+    const onDown = (e: MouseEvent) => {
       if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener("keydown", onKey);
@@ -26,24 +38,40 @@ export function InfoButton({ label, children }: { label: string; children: React
     };
   }, [open]);
 
+  const close = () => setOpen(false);
   return (
     <span className="admin-info" ref={box}>
       <button
         type="button"
-        className="admin-info-btn"
+        className={className}
         aria-label={label}
+        aria-haspopup={role}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((o) => !o)}
       >
-        i
+        {buttonText}
       </button>
-      {open && (
-        <span className="admin-info-bubble" role="dialog" aria-label={label} id={id}>
-          {children}
-        </span>
-      )}
+      {open &&
+        (role === "menu" ? (
+          <span className="admin-info-bubble" role="menu" aria-label={label} id={id}>
+            {typeof children === "function" ? children(close) : children}
+          </span>
+        ) : (
+          <span className="admin-info-bubble" role="dialog" aria-label={label} id={id}>
+            {typeof children === "function" ? children(close) : children}
+          </span>
+        ))}
     </span>
+  );
+}
+
+/** ⓘ: details that are stored but rarely needed (licence, author, AI score) live here instead of on the page. */
+export function InfoButton({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Popover label={label} buttonText="i" className="admin-info-btn">
+      {children}
+    </Popover>
   );
 }
 

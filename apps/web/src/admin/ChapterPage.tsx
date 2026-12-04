@@ -1,4 +1,4 @@
-import type { AdminChapterDetail } from "@ek/shared";
+import type { AdminChapterDetail, AdminWord } from "@ek/shared";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { AiBanner } from "./AiBanner.js";
 import type { AdminApi } from "./api.js";
@@ -10,12 +10,24 @@ import { WordTable } from "./WordTable.js";
 
 const POLL_MS = 3000;
 
+type Group = "review" | "working" | "approved";
+const GROUP_LABEL: Record<Group, string> = {
+  review: "Do sprawdzenia",
+  working: "W toku i błędy",
+  approved: "Zatwierdzone",
+};
+const groupOf = (w: AdminWord): Group =>
+  w.status === "approved" ? "approved" : w.status === "needs_review" ? "review" : "working";
+
 /** One chapter: its words, their pictures and recordings, approval and order (spec 7.2). */
 export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapterId: number; onBack: () => void }) {
   const [chapter, setChapter] = useState<AdminChapterDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [renaming, setRenaming] = useState<{ number: string; title: string } | null>(null);
+  // Which word shows its details, and which groups are open: page state, so a refresh never folds them.
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [groupOpen, setGroupOpen] = useState<Record<Group, boolean>>({ review: true, working: true, approved: false });
 
   // Each load gets a number; only the newest answer is shown, so a slow poll cannot undo a later action's result.
   const loads = useRef(0);
@@ -169,21 +181,42 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
           {chapter.words.length === 0 ? (
             <p>Ten rozdział nie ma jeszcze słówek.</p>
           ) : (
-            <ul className="admin-list">
-              {chapter.words.map((w, i) => (
-                <WordRow
-                  key={w.id}
-                  word={w}
-                  isCover={w.id === coverId}
-                  isFirst={i === 0}
-                  isLast={i === chapter.words.length - 1}
-                  busy={busy}
-                  api={api}
-                  act={act}
-                  onSetCover={() => act(() => api.updateChapter(chapterId, { coverWordId: w.id }))}
-                />
-              ))}
-            </ul>
+            (["review", "working", "approved"] as const).map((group) => {
+              const list = chapter.words.map((w, i) => ({ w, i })).filter(({ w }) => groupOf(w) === group);
+              if (list.length === 0) return null;
+              return (
+                <details
+                  key={group}
+                  className="admin-group"
+                  open={groupOpen[group]}
+                  onToggle={(e) => {
+                    const open = e.currentTarget.open;
+                    setGroupOpen((g) => (g[group] === open ? g : { ...g, [group]: open }));
+                  }}
+                >
+                  <summary>
+                    {GROUP_LABEL[group]} ({list.length})
+                  </summary>
+                  <ul className="admin-list">
+                    {list.map(({ w, i }) => (
+                      <WordRow
+                        key={w.id}
+                        word={w}
+                        expanded={expandedId === w.id}
+                        onToggle={() => setExpandedId((id) => (id === w.id ? null : w.id))}
+                        isCover={w.id === coverId}
+                        isFirst={i === 0}
+                        isLast={i === chapter.words.length - 1}
+                        busy={busy}
+                        api={api}
+                        act={act}
+                        onSetCover={() => act(() => api.updateChapter(chapterId, { coverWordId: w.id }))}
+                      />
+                    ))}
+                  </ul>
+                </details>
+              );
+            })
           )}
         </>
       )}

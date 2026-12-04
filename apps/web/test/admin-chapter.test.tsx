@@ -21,6 +21,18 @@ function setup(words: AdminWord[], over: Parameters<typeof fakeApi>[0] = {}, cov
 }
 const row = async (text: string) =>
   (await screen.findByText(text, { selector: "strong" })).closest("li") as HTMLElement;
+/** The word's line, with its details open. */
+const open = async (text: string) => {
+  const r = await row(text);
+  await userEvent.click(within(r).getByRole("button", { name: `Szczegóły słówka ${text}` }));
+  return r;
+};
+/** Picks an item from the word's ⋯ menu. */
+const menuItem = async (text: string, item: string) => {
+  const r = await row(text);
+  await userEvent.click(within(r).getByRole("button", { name: "Więcej" }));
+  await userEvent.click(within(r).getByRole("menuitem", { name: item }));
+};
 
 describe("chapter page", () => {
   test("adds words with the table in an empty chapter", async () => {
@@ -55,7 +67,8 @@ describe("chapter page", () => {
 
   test("uploads a picture with licence fields and an mp3", async () => {
     const { api } = setup([word({ id: 7, text: "cat" })]);
-    const r = await row("cat");
+    const r = await open("cat");
+    await userEvent.click(within(r).getByText("Licencja (opcjonalnie)"));
     await userEvent.type(within(r).getByLabelText("Licencja"), "CC BY 4.0");
     await userEvent.type(within(r).getByLabelText("Autor"), "Ala");
     const png = new File(["png"], "cat.png", { type: "image/png" });
@@ -66,7 +79,7 @@ describe("chapter page", () => {
     expect(api.uploadAudio).toHaveBeenCalledWith(7, mp3);
   });
 
-  test("shows the stored licence of the picture", async () => {
+  test("shows the stored licence of the picture in its ⓘ bubble", async () => {
     setup([
       complete({
         id: 1,
@@ -75,17 +88,20 @@ describe("chapter page", () => {
       }),
       complete({ id: 2, text: "b", image: { source: "upload", license: null, author: null, sourceUrl: null } }),
     ]);
-    expect(within(await row("a")).getByText("Licencja: CC BY 4.0 · autor: Ala")).toBeInTheDocument();
-    expect(
-      within(await row("b")).getByText("Bez licencji: obrazek nie trafi do „Autorów ilustracji”."),
-    ).toBeInTheDocument();
+    const info = async (text: string) => {
+      const r = await row(text);
+      await userEvent.click(within(r).getByRole("button", { name: "O obrazku" }));
+      return within(r).getByRole("dialog");
+    };
+    expect(await info("a")).toHaveTextContent("CC BY 4.0");
+    expect(await info("b")).toHaveTextContent("nie trafi do „Autorów ilustracji”");
   });
 
   test("shows an upload error in Polish", async () => {
     setup([word({ id: 7, text: "cat" })], {
       uploadImage: vi.fn(async () => Promise.reject(new AdminApiError(415, "unsupported_media"))),
     });
-    const r = await row("cat");
+    const r = await open("cat");
     await userEvent.upload(within(r).getByLabelText("Wgraj obrazek"), new File(["x"], "x.png", { type: "image/png" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Tego pliku nie da się użyć");
   });
@@ -100,8 +116,8 @@ describe("chapter page", () => {
 
   test("approve is enabled only for a complete word", async () => {
     const { api } = setup([word({ id: 1, text: "a", imageUrl: "/media/a.webp" }), complete({ id: 2, text: "b" })]);
-    expect(within(await row("a")).getByRole("button", { name: "Zatwierdź" })).toBeDisabled();
-    await userEvent.click(within(await row("b")).getByRole("button", { name: "Zatwierdź" }));
+    expect(within(await open("a")).getByRole("button", { name: "Zatwierdź" })).toBeDisabled();
+    await userEvent.click(within(await open("b")).getByRole("button", { name: "Zatwierdź" }));
     expect(api.approveWord).toHaveBeenCalledWith(2);
   });
 
@@ -111,54 +127,54 @@ describe("chapter page", () => {
       { id: 32, imageUrl: "/media/c2.webp", score: 6, reason: null, ...openverse },
     ];
     const { api } = setup([word({ id: 3, text: "cat", candidates })]);
-    await userEvent.click(within(await row("cat")).getByRole("button", { name: /Propozycja 2/ }));
+    await userEvent.click(within(await open("cat")).getByRole("button", { name: /Propozycja 2/ }));
     expect(api.selectCandidate).toHaveBeenCalledWith(3, 32);
   });
 
   test("sets the cover", async () => {
     const { api } = setup([complete({ id: 1, text: "a" }), complete({ id: 2, text: "b" })], {}, null);
     expect(within(await row("a")).getByText("okładka")).toBeInTheDocument(); // first picture by default
-    await userEvent.click(within(await row("b")).getByRole("button", { name: "Ustaw jako okładkę" }));
+    await menuItem("b", "Ustaw jako okładkę");
     expect(api.updateChapter).toHaveBeenCalledWith(1, { coverWordId: 2 });
   });
 
-  test("edits the text after a warning", async () => {
+  test("edits the English after a warning", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     const { api } = setup([complete({ id: 4, text: "cat", status: "approved" })]);
-    const r = await row("cat");
-    const edit = async () => {
-      await userEvent.click(within(r).getByRole("button", { name: "Zmień" }));
-      const input = within(r).getByLabelText("Słówko");
-      await userEvent.clear(input);
-      await userEvent.type(input, "kitten");
-      await userEvent.click(within(r).getByRole("button", { name: "Zapisz" }));
-    };
-    await edit();
+    await userEvent.click(await screen.findByText("Zatwierdzone (1)"));
+    const r = await open("cat");
+    const input = within(r).getByLabelText("Angielski");
+    await userEvent.clear(input);
+    await userEvent.type(input, "kitten");
+    await userEvent.click(within(r).getByRole("button", { name: "Zapisz zmiany" }));
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining("nagranie zostanie usunięte"));
     expect(api.updateWord).not.toHaveBeenCalled();
-    await userEvent.click(within(r).getByRole("button", { name: "Zapisz" }));
-    expect(api.updateWord).toHaveBeenCalledWith(4, { text: "kitten", aiHint: "" });
+    await userEvent.click(within(r).getByRole("button", { name: "Zapisz zmiany" }));
+    expect(api.updateWord).toHaveBeenCalledWith(4, { text: "kitten" });
   });
 
   test("changing only the hint needs no warning", async () => {
     const confirm = vi.spyOn(window, "confirm");
     const { api } = setup([complete({ id: 4, text: "bat", status: "approved" })]);
-    const r = await row("bat");
-    await userEvent.click(within(r).getByRole("button", { name: "Zmień" }));
+    await userEvent.click(await screen.findByText("Zatwierdzone (1)"));
+    const r = await open("bat");
     await userEvent.type(within(r).getByLabelText("Podpowiedź dla AI (opcjonalnie)"), "zwierzę");
-    await userEvent.click(within(r).getByRole("button", { name: "Zapisz" }));
+    await userEvent.click(within(r).getByRole("button", { name: "Zapisz zmiany" }));
     expect(confirm).not.toHaveBeenCalled();
-    expect(api.updateWord).toHaveBeenCalledWith(4, { text: "bat", aiHint: "zwierzę" });
+    expect(api.updateWord).toHaveBeenCalledWith(4, { aiHint: "zwierzę" });
   });
 
   test("moves and deletes a word", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const { api } = setup([word({ id: 1, text: "a" }), word({ id: 2, text: "b" })]);
-    expect(within(await row("a")).getByRole("button", { name: "Przesuń wyżej" })).toBeDisabled();
-    expect(within(await row("b")).getByRole("button", { name: "Przesuń niżej" })).toBeDisabled();
-    await userEvent.click(within(await row("b")).getByRole("button", { name: "Przesuń wyżej" }));
+    await userEvent.click(within(await row("a")).getByRole("button", { name: "Więcej" }));
+    expect(within(await row("a")).getByRole("menuitem", { name: "Przesuń wyżej" })).toBeDisabled();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(within(await row("b")).getByRole("button", { name: "Więcej" }));
+    expect(within(await row("b")).getByRole("menuitem", { name: "Przesuń niżej" })).toBeDisabled();
+    await userEvent.click(within(await row("b")).getByRole("menuitem", { name: "Przesuń wyżej" }));
     expect(api.moveWord).toHaveBeenCalledWith(2, "up");
-    await userEvent.click(within(await row("a")).getByRole("button", { name: "Usuń" }));
+    await menuItem("a", "Usuń");
     expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("„a”"));
     expect(api.deleteWord).toHaveBeenCalledWith(1);
   });
