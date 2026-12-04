@@ -1,14 +1,53 @@
 import type { AdminChapterDetail } from "@ek/shared";
-import { useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 import type { AdminApi } from "./api.js";
+import { STATUS_LABEL } from "./ChaptersPage.js";
 import { errorMessage } from "./messages.js";
+import { WordRow } from "./WordRow.js";
 
+/** One chapter: its words, their pictures and recordings, approval and order (spec 7.2). */
 export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapterId: number; onBack: () => void }) {
   const [chapter, setChapter] = useState<AdminChapterDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [text, setText] = useState("");
+  const [hint, setHint] = useState("");
+
+  const load = useCallback(() => api.chapter(chapterId).then(setChapter), [api, chapterId]);
+
   useEffect(() => {
-    api.chapter(chapterId).then(setChapter, (e: unknown) => setError(errorMessage(e)));
-  }, [api, chapterId]);
+    load().catch((e: unknown) => setError(errorMessage(e)));
+  }, [load]);
+
+  /** Runs a change, then shows the chapter as the server has it now. */
+  const act = useCallback(
+    async (action: () => Promise<unknown>): Promise<boolean> => {
+      setBusy(true);
+      setError(null);
+      try {
+        await action();
+        await load();
+        return true;
+      } catch (e) {
+        setError(errorMessage(e));
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [load],
+  );
+
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await act(() => api.addWord(chapterId, { text, aiHint: hint }))) {
+      setText("");
+      setHint("");
+    }
+  };
+
+  const coverId = chapter?.coverWordId ?? chapter?.words.find((w) => w.imageUrl)?.id ?? null;
+
   return (
     <main>
       <button type="button" className="admin-link" onClick={onBack}>
@@ -20,9 +59,76 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
         </p>
       )}
       {chapter && (
-        <h1>
-          Rozdział {chapter.number} · {chapter.title}
-        </h1>
+        <>
+          <h1>
+            Rozdział {chapter.number} · {chapter.title}
+          </h1>
+          <div className="admin-meta admin-chapter-meta">
+            <span className={`admin-badge admin-badge-${chapter.status}`}>{STATUS_LABEL[chapter.status]}</span>
+            <span>
+              {chapter.visibleCount} z {chapter.wordCount} słówek widocznych dla dzieci
+            </span>
+            {chapter.status === "published" ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => act(() => api.setChapterStatus(chapterId, "hidden"))}
+              >
+                Ukryj
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="admin-primary"
+                disabled={busy || chapter.visibleCount < 2}
+                title={chapter.visibleCount < 2 ? "Potrzeba co najmniej 2 zatwierdzonych słówek" : undefined}
+                onClick={() => act(() => api.setChapterStatus(chapterId, "published"))}
+              >
+                Opublikuj
+              </button>
+            )}
+          </div>
+
+          {chapter.words.length === 0 ? (
+            <p>Ten rozdział nie ma jeszcze słówek.</p>
+          ) : (
+            <ul className="admin-list">
+              {chapter.words.map((w, i) => (
+                <WordRow
+                  key={w.id}
+                  word={w}
+                  isCover={w.id === coverId}
+                  isFirst={i === 0}
+                  isLast={i === chapter.words.length - 1}
+                  busy={busy}
+                  api={api}
+                  act={act}
+                  onSetCover={() => act(() => api.updateChapter(chapterId, { coverWordId: w.id }))}
+                />
+              ))}
+            </ul>
+          )}
+
+          <form className="admin-form" onSubmit={add}>
+            <h2>Nowe słówko</h2>
+            <label>
+              Słówko
+              <input required maxLength={40} value={text} onChange={(e) => setText(e.target.value)} />
+            </label>
+            <label>
+              Podpowiedź dla AI (opcjonalnie)
+              <input
+                maxLength={200}
+                placeholder="np. bat = zwierzę"
+                value={hint}
+                onChange={(e) => setHint(e.target.value)}
+              />
+            </label>
+            <button type="submit" className="admin-primary" disabled={busy}>
+              Dodaj słówko
+            </button>
+          </form>
+        </>
       )}
     </main>
   );
