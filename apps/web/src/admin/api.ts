@@ -3,6 +3,7 @@ import {
   AdminChapterSummary,
   AdminMe,
   AdminWord,
+  AiStatus,
   type ChapterCreate,
   type ChapterUpdate,
   type WordCreate,
@@ -122,6 +123,11 @@ export function adminApi(
     selectCandidate: (id: number, candidateId: number) =>
       call("POST", `/words/${id}/candidates/${candidateId}/select`, AdminWord),
     deleteWord: (id: number) => call("DELETE", `/words/${id}`, NoBody),
+    aiStatus: () => call("GET", "/ai", AiStatus),
+    searchImages: (id: number) => call("POST", `/words/${id}/search-images`, AdminWord),
+    generateImage: (id: number) => call("POST", `/words/${id}/generate-image`, AdminWord),
+    generateAudio: (id: number) => call("POST", `/words/${id}/generate-audio`, AdminWord),
+    retryWord: (id: number) => call("POST", `/words/${id}/retry`, AdminWord),
   };
 }
 

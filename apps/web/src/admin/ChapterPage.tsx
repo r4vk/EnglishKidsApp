@@ -1,9 +1,12 @@
 import type { AdminChapterDetail } from "@ek/shared";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { AiBanner } from "./AiBanner.js";
 import type { AdminApi } from "./api.js";
 import { InvisibleNote, STATUS_LABEL } from "./ChaptersPage.js";
 import { errorMessage } from "./messages.js";
 import { WordRow } from "./WordRow.js";
+
+const POLL_MS = 3000;
 
 /** One chapter: its words, their pictures and recordings, approval and order (spec 7.2). */
 export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapterId: number; onBack: () => void }) {
@@ -19,6 +22,16 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
   useEffect(() => {
     load().catch((e: unknown) => setError(errorMessage(e)));
   }, [load]);
+
+  // While the worker is busy with any word, look again every few seconds.
+  const working = chapter?.words.some((w) => w.jobs.some((j) => j.status !== "failed")) ?? false;
+  useEffect(() => {
+    if (!working) return;
+    const timer = setTimeout(() => {
+      load().catch(() => {}); // a missed refresh is retried on the next one
+    }, POLL_MS);
+    return () => clearTimeout(timer);
+  }, [working, chapter, load]);
 
   /** Runs a change, then shows the chapter as the server has it now. */
   const act = useCallback(
@@ -61,6 +74,7 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
       <button type="button" className="admin-link" onClick={onBack}>
         ← Rozdziały
       </button>
+      <AiBanner api={api} />
       {error && (
         <p className="admin-error" role="alert">
           {error}

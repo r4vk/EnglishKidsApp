@@ -1,5 +1,6 @@
 import type { AdminChapterSummary } from "@ek/shared";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { AiBanner } from "./AiBanner.js";
 import type { AdminApi } from "./api.js";
 import { errorMessage } from "./messages.js";
 
@@ -65,6 +66,7 @@ export function ChaptersPage({ api, onOpen }: { api: AdminApi; onOpen: (id: numb
   return (
     <main>
       <h1>Rozdziały</h1>
+      <AiBanner api={api} showSpending />
       {error && (
         <p className="admin-error" role="alert">
           {error}

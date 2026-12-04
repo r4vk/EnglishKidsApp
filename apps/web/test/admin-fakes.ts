@@ -1,4 +1,4 @@
-import type { AdminChapterDetail, AdminChapterSummary, AdminWord } from "@ek/shared";
+import type { AdminChapterDetail, AdminChapterSummary, AdminWord, AiStatus } from "@ek/shared";
 import { vi } from "vitest";
 import type { AdminApi } from "../src/admin/api.js";
 
@@ -53,6 +53,21 @@ export function fakeApi(over: Partial<{ [K in keyof AdminApi]: AdminApi[K] }> = 
     uploadAudio: vi.fn(async () => word()),
     selectCandidate: vi.fn(async () => word()),
     deleteWord: vi.fn(async () => undefined),
+    aiStatus: vi.fn(
+      async (): Promise<AiStatus> => ({
+        provider: "mock",
+        spentUsd: 0,
+        budgetUsd: 5,
+        exhausted: false,
+        queued: 0,
+        running: 0,
+        failed: 0,
+      }),
+    ),
+    searchImages: vi.fn(async () => word()),
+    generateImage: vi.fn(async () => word()),
+    generateAudio: vi.fn(async () => word()),
+    retryWord: vi.fn(async () => word()),
     ...over,
   };
   return api as typeof api & AdminApi;
