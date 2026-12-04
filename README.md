@@ -10,7 +10,45 @@ przez AI) i wymowę system przygotowuje raz, po zapisie słówka, a admin je zat
 **Status:** projektowanie. Dokument projektowy:
 [docs/superpowers/specs/2026-12-04-englishkidsapp-design.md](docs/superpowers/specs/2026-12-04-englishkidsapp-design.md)
 
-Planowany stos: TypeScript (Hono + React + Vite), PostgreSQL, Docker.
+Stos: TypeScript (Hono + React + Vite), PostgreSQL 16, Docker.
+
+## Uruchomienie lokalne
+
+Wymagany Docker. Całość (baza, aplikacja, przykładowe rozdziały):
+
+```bash
+docker compose up --build
+```
+
+Strona: http://localhost:3000 · stan: http://localhost:3000/healthz
+
+Dane i pliki mediów są w wolumenach Dockera i przetrwają `docker compose down`.
+Wolumenów nie kasujemy — seed jest idempotentny i sam odtwarza brakujące pliki.
+
+### Praca nad kodem
+
+Wymagane Node 26 i pnpm 12 (`npm install -g pnpm@12`).
+
+```bash
+pnpm install
+docker compose up -d postgres
+pnpm --filter @ek/server seed
+pnpm --filter @ek/server dev
+```
+
+```bash
+pnpm --filter @ek/web dev
+```
+
+Front z hot reload: http://localhost:5173 (zapytania do API idą do serwera na porcie 3000).
+
+Testy (wymagają działającego `postgres` z docker compose):
+
+```bash
+pnpm lint && pnpm typecheck && pnpm test
+```
+
+Konfiguracja: wszystkie zmienne mają prefiks `EK_` — opis w [.env.example](.env.example).
 
 ## Licencja
 

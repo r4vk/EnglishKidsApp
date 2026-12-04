@@ -37,6 +37,13 @@ describe("seed", () => {
     expect(await db.select().from(assets)).toHaveLength(14);
   });
 
+  it("restores missing media files when the database is already seeded", async () => {
+    await seed(db, tmpMedia);
+    const freshMedia = await mkdtemp(join(tmpdir(), "ek-seed-fresh-"));
+    expect(await seed(db, freshMedia)).toEqual({ chapters: 0, words: 0 });
+    expect(await readdir(freshMedia)).toHaveLength(14);
+  });
+
   it("copies media under content hash names", async () => {
     await seed(db, tmpMedia);
     const files = await readdir(tmpMedia);

@@ -19,5 +19,36 @@ services:
       timeout: 3s
       retries: 30
 
+  app:
+    build:
+      context: .
+      args:
+        BUILD_SHA: dev
+    image: englishkids:dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      EK_APP_ENV: dev
+      EK_DATABASE_URL: postgres://ek:dev@postgres:5432/englishkids
+    ports:
+      - "3000:3000"
+    volumes:
+      - media:/data/media
+
+  # Jednorazowo: przykładowe rozdziały (idempotentne — kolejne uruchomienia niczego nie dublują).
+  seed:
+    image: englishkids:dev
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      EK_DATABASE_URL: postgres://ek:dev@postgres:5432/englishkids
+    volumes:
+      - media:/data/media
+    command: ["node", "apps/server/dist/seed/cli.js"]
+    restart: "no"
+
 volumes:
   pgdata:
+  media:

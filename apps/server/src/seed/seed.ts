@@ -54,7 +54,15 @@ export async function seed(db: Db, mediaDir: string): Promise<{ chapters: number
   const inserted = { chapters: 0, words: 0 };
   for (const ch of manifest.chapters) {
     const [exists] = await db.select({ id: chapters.id }).from(chapters).where(eq(chapters.number, ch.number));
-    if (exists) continue;
+    if (exists) {
+      // Rows are already there, but the media volume may be new or emptied: restore the files.
+      for (const w of ch.words) {
+        for (const file of [w.image.file, w.audio.file]) {
+          await storeMediaFile(mediaDir, await readFile(join(assetsDir, file)), extname(file).slice(1));
+        }
+      }
+      continue;
+    }
     const [row] = await db
       .insert(chapters)
       .values({ number: ch.number, title: ch.title, sortOrder: ch.number, status: "published" })
