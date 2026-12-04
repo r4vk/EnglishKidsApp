@@ -3,6 +3,8 @@ import { expect, type Page } from "@playwright/test";
 /** Creates a chapter from the chapter list and waits for its page. */
 export async function newChapter(page: Page, number: number, title: string) {
   await page.goto("/admin");
+  // The form suggests the next number once the list has loaded; typing before that would mix with it.
+  await expect(page.getByLabel("Numer")).not.toHaveValue("");
   await page.getByLabel("Numer").fill(String(number));
   await page.getByLabel("Tytuł").fill(title);
   await page.getByRole("button", { name: "Dodaj rozdział" }).click();

@@ -19,6 +19,25 @@ fragment kodu przeładowuje stronę raz.
 Przywróć poprzedni tag w `x-image` i wykonaj `docker compose up -d`. Migracje są tylko dodające; jeśli wydanie
 miało migrację niezgodną wstecz, napisze o tym jego opis i trzeba odtworzyć bazę z backupu.
 
+Od v0.2.0 słówko może mieć tylko polski (angielski dopisze AI). Panel z v0.1.x zakłada, że angielski jest zawsze,
+więc po powrocie do v0.1.x takie słówka trzeba najpierw uzupełnić albo usunąć.
+
+## Uzupełnienie tłumaczeń (po wdrożeniu v0.2.0, opcjonalne)
+
+Słówka dodane przed v0.2.0 mają tylko angielski. Działają bez zmian; polski jest jedynie podpisem w panelu i
+podpowiedzią przy szukaniu obrazków. Żeby AI dopisało polski do wszystkich naraz (koszt: ułamek centa na słówko):
+
+```bash
+docker exec -i POSTGRES_CONTAINER psql -U postgres -d englishkids_prod -c "
+INSERT INTO jobs (type, word_id)
+SELECT 'translate', w.id FROM words w
+WHERE w.text_pl IS NULL AND w.text IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.word_id = w.id AND j.type = 'translate'
+                  AND j.status IN ('queued', 'running'));"
+```
+
+Zatwierdzone słówka zostają zatwierdzone; tłumaczenie niczego nie nadpisuje.
+
 ## Logi i stan
 
 ```bash
