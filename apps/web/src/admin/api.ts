@@ -28,20 +28,41 @@ export interface ImageMeta {
 
 const NoBody = z.undefined();
 
+type KeyValue = Pick<Storage, "getItem" | "setItem">;
+
+const RELOADED_AT = "ek.admin.reloadedAt";
+const RELOAD_PAUSE_MS = 30_000;
+
+function sessionStore(): KeyValue | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Client for /api/admin. When the Cloudflare Access session has expired, the API answers with a redirect
- * to the login page (or HTML, or 401) instead of JSON: the panel then reloads once, so Access can log in again.
+ * Client for /api/admin. When the Cloudflare Access session has expired, Cloudflare answers with a redirect
+ * to its login page (or HTML) instead of JSON: the panel then reloads, so Access can log in again. It reloads
+ * at most once per 30 s, remembered across page loads, so a setup problem cannot make the page flash forever.
+ * A JSON error from the app itself (also 401) is shown, never reloaded.
  */
-export function adminApi(deps: { fetch?: typeof fetch; reload?: () => void } = {}) {
+export function adminApi(
+  deps: { fetch?: typeof fetch; reload?: () => void; storage?: KeyValue | null; now?: () => number } = {},
+) {
   const doFetch = deps.fetch ?? ((input, init) => fetch(input, init));
   const reload = deps.reload ?? (() => window.location.reload());
+  const storage = deps.storage === undefined ? sessionStore() : deps.storage;
+  const now = deps.now ?? Date.now;
   let reloading = false;
 
   const expired = (status: number): never => {
-    if (!reloading) {
-      reloading = true;
-      reload();
-    }
+    if (reloading) throw new AdminApiError(status, "session_expired");
+    const last = Number(storage?.getItem(RELOADED_AT) ?? 0);
+    if (now() - last < RELOAD_PAUSE_MS) throw new AdminApiError(status, "session_expired_again");
+    reloading = true;
+    storage?.setItem(RELOADED_AT, String(now()));
+    reload();
     throw new AdminApiError(status, "session_expired");
   };
 
@@ -63,7 +84,7 @@ export function adminApi(deps: { fetch?: typeof fetch; reload?: () => void } = {
     } catch {
       return expired(0);
     }
-    if (res.type === "opaqueredirect" || res.status === 401) return expired(res.status);
+    if (res.type === "opaqueredirect") return expired(res.status);
     if (res.status === 204) return schema.parse(undefined);
     if (!res.headers.get("content-type")?.includes("application/json")) return expired(res.status);
     const data: unknown = await res.json();

@@ -12,6 +12,10 @@ const MESSAGES: Record<string, string> = {
   forbidden: "To konto nie ma dostępu do panelu.",
   cross_site: "Żądanie odrzucone. Odśwież stronę panelu.",
   session_expired: "Sesja wygasła — ładuję stronę ponownie…",
+  session_expired_again:
+    "Logowanie się nie odnowiło. Odśwież stronę ręcznie; jeśli to się powtarza, sprawdź konfigurację Cloudflare Access.",
+  unauthorized:
+    "Aplikacja nie przyjęła logowania Cloudflare Access. Sprawdź EK_CF_ACCESS_AUD i EK_CF_ACCESS_TEAM_DOMAIN oraz to, czy aplikacja Access obejmuje też /api/admin.",
 };
 
 /** A Polish message for the admin, whatever went wrong. */

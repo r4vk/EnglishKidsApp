@@ -22,7 +22,12 @@ function setup(...responses: (Response | Error | object)[]) {
     return next as Response;
   });
   const reload = vi.fn();
-  return { api: adminApi({ fetch, reload }), fetch, reload };
+  const storage = new Map<string, string>();
+  const store = {
+    getItem: (k: string) => storage.get(k) ?? null,
+    setItem: (k: string, v: string) => void storage.set(k, v),
+  };
+  return { api: adminApi({ fetch, reload, storage: store, now: () => 1_000_000 }), fetch, reload, storage };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -81,12 +86,7 @@ describe("admin api client", () => {
   test("reloads the page when the admin API stops answering JSON", async () => {
     const html = new Response("<html>login</html>", { status: 200, headers: { "Content-Type": "text/html" } });
     const redirect = { type: "opaqueredirect", status: 0, ok: false, headers: new Headers() };
-    const cases: (Response | Error | object)[] = [
-      html,
-      new TypeError("Failed to fetch"),
-      json({ error: "unauthorized" }, 401),
-      redirect,
-    ];
+    const cases: (Response | Error | object)[] = [html, new TypeError("Failed to fetch"), redirect];
     for (const answer of cases) {
       const { api, reload } = setup(answer);
       await expect(api.chapters()).rejects.toMatchObject({ code: "session_expired" });
@@ -98,6 +98,28 @@ describe("admin api client", () => {
     const { api, reload } = setup(new TypeError("x"), new TypeError("y"));
     await Promise.allSettled([api.chapters(), api.chapters()]);
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  // Access let the browser in but the app refused the token (wrong AUD, /api/admin not covered by Access):
+  // reloading would loop forever, so the admin sees the reason instead.
+  test("the app's own 401 is shown, not reloaded", async () => {
+    const { api, reload } = setup(json({ error: "unauthorized" }, 401));
+    await expect(api.me()).rejects.toMatchObject({ status: 401, code: "unauthorized" });
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  test("does not reload again right after a reload", async () => {
+    const { api, reload, storage } = setup(new TypeError("x"));
+    storage.set("ek.admin.reloadedAt", String(1_000_000 - 5_000));
+    await expect(api.chapters()).rejects.toMatchObject({ code: "session_expired_again" });
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  test("remembers the reload across page loads", async () => {
+    const { api, reload, storage } = setup(new TypeError("x"));
+    await expect(api.chapters()).rejects.toMatchObject({ code: "session_expired" });
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(storage.get("ek.admin.reloadedAt")).toBe("1000000");
   });
 
   test("a 403 for someone else is shown, not reloaded", async () => {
