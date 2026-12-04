@@ -233,6 +233,14 @@ button:focus-visible {
   bottom: 10px;
   opacity: 0.55;
 }
+/* For adults: as quiet as the info button, in the opposite corner (clear of the notebook margin line). */
+.corner-admin {
+  position: absolute;
+  left: 44px;
+  bottom: 10px;
+  opacity: 0.35;
+  color: inherit;
+}
 
 /* ---------- chapters ---------- */
 .chapters {

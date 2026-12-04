@@ -164,3 +164,11 @@ test("the app keeps one browser history entry however deep the child goes", asyn
   expect(await screen.findByRole("button", { name: "Rozdział 1" })).toBeInTheDocument();
   expect(window.history.length).toBe(before + 1);
 });
+
+test("the start screen links to the admin panel with an icon, no text", async () => {
+  setup();
+  await screen.findByRole("button", { name: "Start" });
+  const link = screen.getByRole("link", { name: "Panel administratora" });
+  expect(link).toHaveAttribute("href", "/admin");
+  expect(link.textContent).toBe("");
+});

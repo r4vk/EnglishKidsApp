@@ -31,6 +31,10 @@ export function StartScreen({
         </div>
         <p className="hand start-title">English</p>
       </div>
+      {/* For the adult: a plain link, so the admin page loads from the server (Cloudflare Access login), not the SW. */}
+      <a className="icon-btn corner-admin" href="/admin" aria-label="Panel administratora">
+        <Icon name="lock" />
+      </a>
       <button type="button" className="icon-btn corner-info" aria-label="Autorzy ilustracji" onClick={onCredits}>
         <Icon name="info" />
       </button>
