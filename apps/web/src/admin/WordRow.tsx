@@ -28,7 +28,9 @@ function statusLabel(w: AdminWord): string {
 }
 
 export function playRecording(url: string | null): void {
-  if (url) void new Audio(url).play().catch(() => {});
+  if (!url) return;
+  // A browser may refuse to play before the first tap; older engines return nothing from play().
+  new Audio(url).play()?.catch(() => {});
 }
 
 interface Props {

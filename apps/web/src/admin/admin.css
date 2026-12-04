@@ -532,3 +532,74 @@
 .admin-add-words {
   margin: 8px 0 16px;
 }
+
+/* Review: one word at a time, big enough to judge the picture at a glance. */
+.admin-review {
+  margin: 0 0 24px;
+  padding: 14px 16px 16px;
+  border: 2px solid var(--sun);
+  border-radius: 16px;
+  background: #fffdf3;
+}
+
+.admin-review-count {
+  margin: 0 0 10px;
+  font-weight: 700;
+}
+
+.admin-review-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: center;
+}
+
+.admin-review-img {
+  width: min(260px, 100%);
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.admin-review-words {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.admin-review-words h3 {
+  margin: 0;
+  font-size: 34px;
+  line-height: 1.1;
+}
+
+.admin-review-words .admin-word-pl {
+  margin: 0;
+  font-size: 18px;
+}
+
+.admin-review-tools,
+.admin-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-review .admin-word-details {
+  margin-top: 14px;
+}
+
+.admin-review-done {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  border-color: var(--ok);
+  background: #f3fbf5;
+}
+
+.admin-review-done p {
+  margin: 0;
+}

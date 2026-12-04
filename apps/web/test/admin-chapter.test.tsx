@@ -19,8 +19,13 @@ function setup(words: AdminWord[], over: Parameters<typeof fakeApi>[0] = {}, cov
   render(<ChapterPage api={api} chapterId={1} onBack={onBack} />);
   return { api, onBack };
 }
-const row = async (text: string) =>
-  (await screen.findByText(text, { selector: "strong" })).closest("li") as HTMLElement;
+/** The word's line in the list; its group is opened first if folded, as the admin would. */
+const row = async (text: string) => {
+  const name = await screen.findByText(text, { selector: "strong" });
+  const group = name.closest("details");
+  if (group && !group.open) await userEvent.click(group.querySelector("summary") as HTMLElement);
+  return name.closest("li") as HTMLElement;
+};
 /** The word's line, with its details open. */
 const open = async (text: string) => {
   const r = await row(text);

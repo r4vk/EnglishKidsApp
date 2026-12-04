@@ -5,6 +5,8 @@ import type { AdminApi } from "./api.js";
 import { InvisibleNote, STATUS_LABEL } from "./ChaptersPage.js";
 import { errorMessage } from "./messages.js";
 import { publishBlocker } from "./publish.js";
+import { ReviewOne } from "./ReviewOne.js";
+import { nextQueue } from "./review.js";
 import { WordRow } from "./WordRow.js";
 import { WordTable } from "./WordTable.js";
 
@@ -27,7 +29,10 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
   const [renaming, setRenaming] = useState<{ number: string; title: string } | null>(null);
   // Which word shows its details, and which groups are open: page state, so a refresh never folds them.
   const [expandedId, setExpandedId] = useState<number | null>(null);
-  const [groupOpen, setGroupOpen] = useState<Record<Group, boolean>>({ review: true, working: true, approved: false });
+  const [groupOpen, setGroupOpen] = useState<Record<Group, boolean>>({ review: false, working: true, approved: false });
+  // Words waiting for a look, shown one at a time; `reviewing` stays true once there was something to look at.
+  const [queue, setQueue] = useState<number[]>([]);
+  const [reviewing, setReviewing] = useState(false);
 
   // Each load gets a number; only the newest answer is shown, so a slow poll cannot undo a later action's result.
   const loads = useRef(0);
@@ -74,6 +79,18 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
     [load],
   );
 
+  useEffect(() => {
+    if (chapter) setQueue((q) => nextQueue(q, chapter.words, []));
+  }, [chapter]);
+  useEffect(() => {
+    if (queue.length > 0) setReviewing(true);
+  }, [queue.length]);
+
+  const approve = async (id: number) => {
+    if (await act(() => api.approveWord(id))) setQueue((q) => q.filter((x) => x !== id));
+  };
+  const skip = (id: number) => setQueue((q) => (chapter ? nextQueue(q, chapter.words, [id]) : q));
+
   /** The table saved a list: show the new words and the AI budget as they are now. */
   const onSaved = useCallback(() => {
     load().catch((e: unknown) => setError(errorMessage(e)));
@@ -87,6 +104,8 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
     if (await act(() => api.updateChapter(chapterId, body))) setRenaming(null);
   };
 
+  const current = chapter?.words.find((w) => w.id === queue[0]) ?? null;
+  const blocker = chapter ? publishBlocker(chapter.visibleCount) : null;
   const coverId = chapter?.coverWordId ?? chapter?.words.find((w) => w.imageUrl)?.id ?? null;
 
   return (
@@ -164,17 +183,49 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
                 <button
                   type="button"
                   className="admin-primary"
-                  disabled={busy || publishBlocker(chapter.visibleCount) !== null}
+                  disabled={busy || blocker !== null}
                   onClick={() => act(() => api.setChapterStatus(chapterId, "published"))}
                 >
                   Opublikuj
                 </button>
-                {publishBlocker(chapter.visibleCount) && (
-                  <span className="admin-blocker">{publishBlocker(chapter.visibleCount)}</span>
-                )}
+                {blocker && <span className="admin-blocker">{blocker}</span>}
               </>
             )}
           </div>
+
+          {current ? (
+            <ReviewOne
+              word={current}
+              position={1}
+              total={queue.length}
+              busy={busy}
+              api={api}
+              act={act}
+              onApprove={() => approve(current.id)}
+              onSkip={() => skip(current.id)}
+            />
+          ) : (
+            reviewing && (
+              <section className="admin-review admin-review-done" aria-label="Przegląd">
+                <p>
+                  <strong>Wszystko sprawdzone</strong>
+                </p>
+                {chapter.status !== "published" &&
+                  (blocker ? (
+                    <span className="admin-blocker">{blocker}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="admin-primary"
+                      disabled={busy}
+                      onClick={() => act(() => api.setChapterStatus(chapterId, "published"))}
+                    >
+                      Opublikuj rozdział
+                    </button>
+                  ))}
+              </section>
+            )
+          )}
 
           <WordTable api={api} chapterId={chapterId} startOpen={chapter.words.length === 0} onSaved={onSaved} />
 

@@ -20,7 +20,20 @@ function changes(w: AdminWord, e: Edits): WordUpdate {
 }
 
 /** Everything about one word that is needed only now and then: text, pictures, recording, own files (spec 7.2). */
-export function WordDetails({ word: w, busy, api, act }: { word: AdminWord; busy: boolean; api: AdminApi; act: Act }) {
+export function WordDetails({
+  word: w,
+  busy,
+  api,
+  act,
+  showApprove = true,
+}: {
+  word: AdminWord;
+  busy: boolean;
+  api: AdminApi;
+  act: Act;
+  /** The review card has its own Zatwierdź. */
+  showApprove?: boolean;
+}) {
   const [edits, setEdits] = useState<Edits>({});
   const [licence, setLicence] = useState({ license: "", author: "", sourceUrl: "" });
   const complete = w.imageUrl !== null && w.audioUrl !== null && w.text !== null;
@@ -95,7 +108,7 @@ export function WordDetails({ word: w, busy, api, act }: { word: AdminWord; busy
         <button type="button" className="admin-primary" disabled={busy || !dirty} onClick={save}>
           Zapisz zmiany
         </button>
-        {w.status !== "approved" && (
+        {showApprove && w.status !== "approved" && (
           <button
             type="button"
             disabled={busy || !complete || active("generate_audio")}
@@ -105,7 +118,7 @@ export function WordDetails({ word: w, busy, api, act }: { word: AdminWord; busy
           </button>
         )}
       </div>
-      {w.status !== "approved" && !complete && (
+      {showApprove && w.status !== "approved" && !complete && (
         <p className="admin-meta">Zatwierdzić można, gdy słówko ma angielski, obrazek i nagranie.</p>
       )}
 
