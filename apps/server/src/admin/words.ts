@@ -1,39 +1,14 @@
-import { type AdminWord, WordCreate, WordMove, WordUpdate } from "@ek/shared";
+import { WordCreate, WordMove, WordUpdate } from "@ek/shared";
 import { and, asc, eq, max } from "drizzle-orm";
 import { Hono } from "hono";
 import type { Db } from "../db/client.js";
 import { candidates, chapters, words } from "../db/schema.js";
+import { setWordAssets, wordOr404, wordRow } from "../word-assets.js";
 import type { AdminEnv } from "./auth.js";
 import { HttpError, idParam, jsonBody, notFound } from "./http.js";
-import { adminChapterDetail, adminWord } from "./queries.js";
+import { adminChapterDetail } from "./queries.js";
 import type { AdminDeps } from "./routes.js";
 import { wordStatus } from "./rules.js";
-
-async function wordRow(db: Db, id: number) {
-  const [row] = await db.select().from(words).where(eq(words.id, id));
-  if (!row) throw notFound();
-  return row;
-}
-
-async function wordOr404(db: Db, id: number): Promise<AdminWord> {
-  const w = await adminWord(db, id);
-  if (!w) throw notFound();
-  return w;
-}
-
-/** Sets a new picture and/or recording; the admin has to look at the word again, so the approval goes. */
-export async function setWordAssets(
-  db: Db,
-  wordId: number,
-  patch: { imageAssetId?: number | null; audioAssetId?: number | null },
-): Promise<AdminWord> {
-  const row = await wordRow(db, wordId);
-  const imageAssetId = patch.imageAssetId === undefined ? row.imageAssetId : patch.imageAssetId;
-  const audioAssetId = patch.audioAssetId === undefined ? row.audioAssetId : patch.audioAssetId;
-  const status = wordStatus({ hasImage: imageAssetId !== null, hasAudio: audioAssetId !== null, approved: false });
-  await db.update(words).set({ imageAssetId, audioAssetId, status }).where(eq(words.id, wordId));
-  return wordOr404(db, wordId);
-}
 
 export function wordRoutes({ db, content }: AdminDeps): Hono<AdminEnv> {
   const changed = () => content.invalidate();

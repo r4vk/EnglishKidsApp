@@ -7,10 +7,10 @@ import { z } from "zod";
 import type { Db } from "../db/client.js";
 import { assets } from "../db/schema.js";
 import { storeMediaFile } from "../media-store.js";
+import { setWordAssets } from "../word-assets.js";
 import type { AdminEnv } from "./auth.js";
 import { HttpError, idParam } from "./http.js";
 import type { AdminDeps } from "./routes.js";
-import { setWordAssets } from "./words.js";
 
 export const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 export const AUDIO_MAX_BYTES = 2 * 1024 * 1024;
@@ -78,7 +78,7 @@ async function formFile(c: Context, maxBytes: number) {
  * Same bytes = same file name, so the asset row is reused. Licence fields sent with this upload replace the
  * stored ones; fields left empty keep them, so re-uploading a picture cannot silently drop an attribution.
  */
-async function upsertAsset(db: Db, values: typeof assets.$inferInsert): Promise<number> {
+export async function upsertAsset(db: Db, values: typeof assets.$inferInsert): Promise<number> {
   const [row] = await db
     .insert(assets)
     .values(values)
