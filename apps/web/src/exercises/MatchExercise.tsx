@@ -97,7 +97,10 @@ export function MatchExercise({ kind, round, passed, onCorrect, onWrong, onRound
       linkedRef.current = next;
       setLinked(next);
       onCorrect(d.id);
-      if (next.length === board.left.length) timers.current.push(window.setTimeout(onRoundDone, ANSWER_PAUSE_MS));
+      if (next.length === board.left.length) {
+        const shown = board.left.map((w) => w.id);
+        timers.current.push(window.setTimeout(() => onRoundDone(shown), ANSWER_PAUSE_MS));
+      }
       return;
     }
     if (scored.has(d.id)) onWrong(d.id);

@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 
-const QUERY = "(max-width: 599px)";
+const QUERY = "(max-width: 599px), (max-height: 499px)";
 
-/** Phone in portrait: matching uses 3 pairs instead of 4. */
+/** A phone in either orientation: matching uses 3 pairs instead of 4, so the board fits without scrolling. */
 export function useNarrow(): boolean {
   return useSyncExternalStore(
     (cb) => {

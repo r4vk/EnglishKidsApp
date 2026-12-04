@@ -12,6 +12,7 @@ import { bundle, chapter, word } from "./words.js";
 export const content = bundle(
   chapter(1, [word(1, "cat"), word(2, "dog")]),
   chapter(2, [word(5, "apple"), word(6, "banana")]),
+  chapter(3, [word(10, "red"), word(11, "blue"), word(12, "green"), word(13, "pink")]),
 );
 
 export function renderModule(kind: ExerciseKind, chapterId = 1, rng: () => number = () => 0) {

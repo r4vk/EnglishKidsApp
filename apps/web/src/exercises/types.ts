@@ -17,7 +17,8 @@ export type ExerciseProps = {
   introDone: boolean;
   onCorrect: (wordId: number) => void;
   onWrong: (wordId: number) => void;
-  onRoundDone: () => void;
+  /** Reports the ids the round actually showed, so a layout change mid-round cannot score unseen words. */
+  onRoundDone: (shownIds: number[]) => void;
   rng: Rng;
 };
 

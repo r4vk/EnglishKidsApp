@@ -27,7 +27,7 @@ export function YesNoExercise({ round, pool, introDone, onCorrect, onWrong, onRo
       locked.current = true;
       setSolved(says);
       onCorrect(target.id);
-      timers.current.push(window.setTimeout(onRoundDone, ANSWER_PAUSE_MS));
+      timers.current.push(window.setTimeout(() => onRoundDone([target.id]), ANSWER_PAUSE_MS));
     } else {
       onWrong(target.id);
       setOops(says);

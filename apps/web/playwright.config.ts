@@ -14,5 +14,6 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     { name: "ipad", use: { ...devices["iPad (gen 7) landscape"] } },
     { name: "iphone", use: { ...devices["iPhone 13"] } },
+    { name: "iphone-landscape", use: { ...devices["iPhone 13 landscape"] } },
   ],
 });

@@ -80,10 +80,10 @@ export function ModuleRunner({ chapter, kind, bundle, progress, onDone, onBack, 
     },
     [player],
   );
-  const onRoundDone = useCallback(() => {
-    setState((s) => completeRound(s, roundIds));
+  const onRoundDone = useCallback((shownIds: number[]) => {
+    setState((s) => completeRound(s, shownIds));
     setRoundNo((n) => n + 1);
-  }, [roundIds]);
+  }, []);
 
   const Exercise = MECHANICS[info.mechanic];
   return (

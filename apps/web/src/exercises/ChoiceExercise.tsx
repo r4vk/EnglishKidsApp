@@ -30,7 +30,7 @@ export function ChoiceExercise({ kind, round, pool, introDone, onCorrect, onWron
       locked.current = true;
       setSolved(true);
       onCorrect(target.id);
-      timers.current.push(window.setTimeout(onRoundDone, ANSWER_PAUSE_MS));
+      timers.current.push(window.setTimeout(() => onRoundDone([target.id]), ANSWER_PAUSE_MS));
     } else {
       onWrong(target.id);
       setOops(w.id);
