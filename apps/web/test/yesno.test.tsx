@@ -42,19 +42,17 @@ test("accepts cross when the sound does not match", async () => {
   expect(onDone).toHaveBeenCalledTimes(1);
 });
 
-test("a wrong judgement flags the word and allows the other button", async () => {
+test("a wrong judgement shakes, the other button puts it right and the word counts", async () => {
   const { user, onDone } = renderModule("yes-no");
   await settle();
   await user.click(no());
   expect(no()).toHaveClass("oops");
   await user.click(yes());
   await settle();
+  expect(onDone).not.toHaveBeenCalled();
   await user.click(yes());
   await settle();
-  expect(onDone).not.toHaveBeenCalled(); // dog comes back
-  await user.click(yes());
-  await settle();
-  expect(onDone).toHaveBeenCalledTimes(1);
+  expect(onDone).toHaveBeenCalledTimes(1); // two words, dog does not come back
 });
 
 test("the speaker repeats the shown word", async () => {

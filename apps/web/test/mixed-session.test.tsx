@@ -43,24 +43,39 @@ test("two kinds with the same instruction still start the next block", async () 
   expect(onDone).toHaveBeenCalledTimes(1);
 });
 
-test("finishing marks every chosen chapter with every kind the session used", async () => {
+test("a two-word chapter with three kinds plays every kind, the words going round again", async () => {
+  const { user, player, progress, onDone } = renderSession(["snd-img", "img-txt", "txt-img"], [1]);
+  await settle();
+  expect(screen.getByRole("img", { name: "0 z 6" })).toBeInTheDocument();
+  const seen: (string | undefined)[] = [];
+  for (let i = 0; i < 6; i++) {
+    seen.push(kindShown());
+    await answer(user);
+  }
+  expect(seen).toEqual(["snd-img", "snd-img", "img-txt", "img-txt", "txt-img", "txt-img"]);
+  expect(onDone).toHaveBeenCalledTimes(1);
+  for (const k of ["snd-img", "img-txt", "txt-img"] as const) expect(progress.isDone(1, k)).toBe(true);
+  const prompts = player.play.mock.calls.map((c) => c[0]);
+  expect(prompts).toContain(PROMPTS["img-txt"]);
+  expect(prompts).toContain(PROMPTS["txt-img"]);
+});
+
+test("finishing marks every chosen chapter with every chosen kind", async () => {
   const { user, progress } = renderSession(["snd-img", "img-txt", "txt-img"], [1, 3]);
   await settle();
-  for (let i = 0; i < 6; i++) await answer(user);
+  for (let i = 0; i < 10; i++) await answer(user); // 6 words: 4 + 2, then 4 more for the third kind
   for (const id of [1, 3]) {
     expect(progress.isDone(id, "snd-img")).toBe(true);
     expect(progress.isDone(id, "img-txt")).toBe(true);
-    expect(progress.isDone(id, "txt-img")).toBe(false); // 6 words: the third block never came
+    expect(progress.isDone(id, "txt-img")).toBe(true);
   }
   expect(progress.isDone(2, "snd-img")).toBe(false);
 });
 
-test("when the last block ends with the last word, the next kind neither starts nor gets a star", async () => {
-  const { user, player, progress, onDone } = renderSession(["snd-img", "img-txt"], [3]); // exactly 4 words
+test("leaving half way gives no star", async () => {
+  const { user, progress, onDone } = renderSession(["snd-img", "img-txt"], [3]);
   await settle();
   for (let i = 0; i < 4; i++) await answer(user);
-  expect(onDone).toHaveBeenCalledTimes(1);
-  expect(progress.isDone(3, "snd-img")).toBe(true);
-  expect(progress.isDone(3, "img-txt")).toBe(false);
-  expect(player.play.mock.calls.map((c) => c[0])).not.toContain(PROMPTS["img-txt"]);
+  expect(onDone).not.toHaveBeenCalled();
+  expect(progress.isDone(3, "snd-img")).toBe(false);
 });

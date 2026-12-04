@@ -13,7 +13,7 @@ test("plays the prompt and then the word on start (snd-img)", async () => {
   expect(document.querySelectorAll("[data-option]")).toHaveLength(4);
 });
 
-test("a wrong tap shakes, keeps the question and flags the word", async () => {
+test("a wrong tap shakes and keeps the question until the right answer", async () => {
   const { user } = renderModule("snd-img");
   await settle();
   const wrong = wrongOption(2);
@@ -26,19 +26,17 @@ test("a wrong tap shakes, keeps the question and flags the word", async () => {
   expect(stimulusId()).toBe(1);
 });
 
-test("a word answered after a mistake comes back before the end", async () => {
-  const { user, onDone } = renderModule("snd-img");
+test("a word put right after a mistake counts: the session does not ask it again", async () => {
+  const { user, onDone, progress } = renderModule("snd-img");
   await settle();
   await user.click(wrongOption(2));
   await user.click(option(2));
   await settle();
+  expect(screen.getByRole("img", { name: "1 z 2" })).toBeInTheDocument();
   await user.click(option(1));
   await settle();
-  expect(onDone).not.toHaveBeenCalled();
-  expect(stimulusId()).toBe(2);
-  await user.click(option(2));
-  await settle();
   expect(onDone).toHaveBeenCalledTimes(1);
+  expect(progress.isDone(1, "snd-img")).toBe(true);
 });
 
 test("finishing all words saves the star and calls onDone", async () => {

@@ -4,10 +4,9 @@ import { usePlayer } from "../audio/AudioProvider.js";
 import { PROMPTS } from "../audio/prompts.js";
 import { sfx } from "../audio/sfx.js";
 import { type ExerciseKind, KIND_INFO, type KindInfo } from "../engine/kinds.js";
-import { completeRound, createModule, isDone, markWrong, nextRound } from "../engine/module.js";
+import { afterRound, planSession, type Round } from "../engine/plan.js";
 import type { WordPool } from "../engine/questions.js";
 import type { Rng } from "../engine/random.js";
-import { BLOCK_WORDS } from "../engine/selection.js";
 import type { ProgressStore } from "../progress.js";
 import { Frame } from "../ui/Frame.js";
 import { useNarrow } from "../ui/useNarrow.js";
@@ -24,7 +23,7 @@ const MECHANICS: Record<KindInfo["mechanic"], ComponentType<ExerciseProps>> = {
 };
 
 type Props = {
-  /** Every word of the chosen chapters (see sessionWords); each must be answered once without a mistake. */
+  /** Every word of the chosen chapters (see sessionWords); each is asked at least once. */
   words: readonly PublicWord[];
   /** The chapters these words come from: each gets a star for every kind the session used. */
   chapterIds: readonly number[];
@@ -39,8 +38,9 @@ type Props = {
 };
 
 /**
- * Runs one session: the queue and the 100% rule (spec 6.2), the instruction, feedback sounds and the stars.
- * With several kinds, every block of about BLOCK_WORDS words uses the next kind, introduced by its instruction.
+ * Runs one session: the plan (every word once, every chosen kind its block, spec 6.2), the instruction before
+ * each new kind, feedback sounds and the stars. A mistake is shown and the child tries again; the right answer
+ * then counts, so nothing is asked twice for it.
  */
 export function ModuleRunner({
   words,
@@ -54,31 +54,37 @@ export function ModuleRunner({
 }: Props) {
   const player = usePlayer();
   const narrow = useNarrow();
-  const [state, setState] = useState(() =>
-    createModule(
+  const [plan, setPlan] = useState<readonly Round[]>(() =>
+    planSession(
       words.map((w) => w.id),
+      kinds,
+      (k) => (KIND_INFO[k].mechanic === "match" ? (narrow ? 3 : 4) : 1),
       rng,
     ),
   );
-  const [roundNo, setRoundNo] = useState(0);
-  // Which block of the session this is, and how many words it has asked so far.
-  const [block, setBlock] = useState({ no: 0, asked: 0 });
+  const [index, setIndex] = useState(0);
   const [introDone, setIntroDone] = useState(false);
   const finished = useRef(false);
-  const used = useRef(new Set<ExerciseKind>());
 
-  const kind = kinds[block.no % kinds.length] as ExerciseKind;
+  const over = index >= plan.length;
+  const current = plan[Math.min(index, plan.length - 1)];
+  const kind = current?.kind ?? (kinds[0] as ExerciseKind);
   const info = KIND_INFO[kind];
-  const over = isDone(state);
-  if (!over) used.current.add(kind); // a block that begins as the last word is answered never really starts
+  // A new block starts wherever the kind changes; its instruction plays first.
+  const block = plan.slice(0, index + 1).filter((r, i) => i === 0 || r.kind !== plan[i - 1]?.kind).length;
   const byId = useMemo(() => new Map(words.map((w) => [w.id, w])), [words]);
   const pool = useMemo<WordPool>(() => ({ chapter: words, others: reserve }), [words, reserve]);
-  const size = info.mechanic === "match" ? (narrow ? 3 : 4) : 1;
-  const roundIds = nextRound(state, size);
-  const round = roundIds.map((id) => byId.get(id)).filter((w): w is PublicWord => !!w);
-  const passed = state.passed.map((id) => byId.get(id)).filter((w): w is PublicWord => !!w);
+  const round = (current?.ids ?? []).map((id) => byId.get(id)).filter((w): w is PublicWord => !!w);
+  const passed = useMemo(
+    () =>
+      [...new Set(plan.slice(0, index).flatMap((r) => r.ids))]
+        .map((id) => byId.get(id))
+        .filter((w): w is PublicWord => !!w),
+    [plan, index, byId],
+  );
+  const total = plan.reduce((n, r) => n + r.ids.length, 0);
+  const done = plan.slice(0, index).reduce((n, r) => n + r.ids.length, 0);
 
-  // Each block starts with its instruction (keyed by block, as two kinds may share one instruction).
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new block, not a new render, replays the prompt
   useEffect(() => {
     if (over) return;
@@ -90,49 +96,33 @@ export function ModuleRunner({
     return () => {
       live = false;
     };
-  }, [player, block.no]);
+  }, [player, block]);
 
   useEffect(() => {
-    if (isDone(state) && !finished.current) {
+    if (over && !finished.current) {
       finished.current = true;
-      for (const id of chapterIds) for (const k of used.current) progress.markDone(id, k);
+      const used = new Set(plan.map((r) => r.kind));
+      for (const id of chapterIds) for (const k of used) progress.markDone(id, k);
       onDone();
     }
-  }, [state, progress, chapterIds, onDone]);
+  }, [over, plan, progress, chapterIds, onDone]);
 
   const onCorrect = useCallback(() => sfx(player.context, "ok"), [player]);
-  const onWrong = useCallback(
-    (wordId: number) => {
-      setState((s) => markWrong(s, wordId));
-      sfx(player.context, "oops");
-    },
-    [player],
-  );
-  const asked = round.length;
-  const many = kinds.length > 1;
+  const onWrong = useCallback(() => sfx(player.context, "oops"), [player]);
   const onRoundDone = useCallback(
     (shownIds: number[]) => {
-      setState((s) => completeRound(s, shownIds));
-      setRoundNo((n) => n + 1);
-      if (many)
-        setBlock((b) =>
-          b.asked + asked >= BLOCK_WORDS ? { no: b.no + 1, asked: 0 } : { ...b, asked: b.asked + asked },
-        );
+      setPlan((p) => afterRound(p, index, shownIds));
+      setIndex((i) => i + 1);
     },
-    [many, asked],
+    [index],
   );
 
   const Exercise = MECHANICS[info.mechanic];
   return (
-    <Frame
-      onBack={onBack}
-      prompt={info.prompt}
-      autoPrompt={false}
-      progress={{ done: state.passed.length, total: state.total }}
-    >
-      {!isDone(state) && (
+    <Frame onBack={onBack} prompt={info.prompt} autoPrompt={false} progress={{ done, total }}>
+      {!over && (
         <Exercise
-          key={roundNo}
+          key={index}
           kind={kind}
           round={round}
           pool={pool}

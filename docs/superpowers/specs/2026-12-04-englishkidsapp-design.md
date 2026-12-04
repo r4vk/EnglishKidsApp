@@ -104,9 +104,10 @@ Moduł:       polecenie głosowe PL → pytania → nagroda → powrót do listy
 ### 6.2 Reguła 100% [decyzja, doprecyzowanie: propozycja]
 
 - Moduł = wszystkie **zatwierdzone** słówka rozdziału w losowej kolejności.
-- Słówko jest „zaliczone”, gdy dziecko odpowie na nie **bez błędu** w danym podejściu.
-- Błąd: delikatny dźwięk + potrząśnięcie, dziecko próbuje dalej aż trafi, ale słówko **wraca na koniec
-  kolejki** i trzeba je jeszcze raz zaliczyć bez błędu. Brak restartu modułu.
+- Słówko jest „zaliczone”, gdy dziecko trafi poprawną odpowiedź.
+- Błąd: delikatny dźwięk + potrząśnięcie, dziecko próbuje dalej, aż trafi; poprawka zalicza słówko, nie
+  wraca ono na koniec kolejki. Brak restartu modułu. (Zmiana v0.2.1 na prośbę właściciela; wcześniej
+  słówko z błędem trzeba było jeszcze raz zaliczyć bez błędu.)
 - Moduł kończy się, gdy wszystkie słówka są zaliczone → animacja + gwiazdka.
 - Wyjście w połowie = brak gwiazdki, bez zapisu stanu częściowego. [propozycja]
 
