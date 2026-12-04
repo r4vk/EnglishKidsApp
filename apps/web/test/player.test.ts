@@ -113,3 +113,21 @@ test("stop silences the current sound", async () => {
   await p;
   expect(sources[0]?.stop).toHaveBeenCalled();
 });
+
+// iOS puts the context in "interrupted" after a phone call or Siri; it must come back on the next tap.
+test("play resumes an interrupted context", async () => {
+  const { asCtx, ctx } = fakeCtx();
+  ctx.state = "interrupted";
+  const player = createPlayer({ ctx: asCtx, fetch: okFetch() });
+  void player.play("/media/a.mp3");
+  await vi.waitFor(() => expect(ctx.resume).toHaveBeenCalled());
+});
+
+test("play does not resume a running context", async () => {
+  const { asCtx, ctx, sources } = fakeCtx();
+  ctx.state = "running";
+  const player = createPlayer({ ctx: asCtx, fetch: okFetch() });
+  void player.play("/media/a.mp3");
+  await vi.waitFor(() => expect(sources[0]?.start).toHaveBeenCalled());
+  expect(ctx.resume).not.toHaveBeenCalled();
+});

@@ -65,7 +65,8 @@ export function createPlayer({ ctx, fetch, nav }: Deps): Player {
       const mine = generation;
       await load(url);
       if (mine !== generation) return;
-      if (ctx.state === "suspended") void ctx.resume();
+      // Not only "suspended": iOS reports "interrupted" after a call or Siri, and play is the next user gesture.
+      if (ctx.state !== "running") void ctx.resume().catch(() => {});
       const src = ctx.createBufferSource();
       src.buffer = buffers.get(url) ?? null;
       src.connect(ctx.destination);
