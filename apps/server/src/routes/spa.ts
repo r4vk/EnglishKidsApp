@@ -46,8 +46,10 @@ export function spaRoutes(webDir: string): Hono {
     const path = c.req.path;
     if (RESERVED.some((p) => path === p.replace(/\/$/, "") || path.startsWith(p))) return c.notFound();
     if (extname(path) !== "") {
-      const immutable = path.startsWith("/assets/");
-      return sendFile(c, path, immutable ? "public, max-age=31536000, immutable" : "public, max-age=3600");
+      if (path.startsWith("/assets/")) return sendFile(c, path, "public, max-age=31536000, immutable");
+      // The browser must always see the newest service worker, or a broken one could stick around.
+      if (path === "/sw.js") return sendFile(c, path, "no-cache");
+      return sendFile(c, path, "public, max-age=3600");
     }
     return sendFile(c, "/index.html", "no-cache");
   });

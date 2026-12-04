@@ -6,7 +6,9 @@
     "lib": ["es2024", "dom", "dom.iterable"],
     "jsx": "react-jsx",
     "noEmit": true,
+    "declaration": false,
     "types": ["vite/client"]
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src", "test", "e2e", "playwright.config.ts", "vite.config.ts", "vitest.config.ts", "vite.sw.config.ts"],
+  "exclude": ["src/sw/sw.ts"]
 }

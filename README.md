@@ -7,7 +7,7 @@ i wymowy, aż zrobi wszystko bezbłędnie. Działa na komputerze, tablecie i tel
 Administrator zakłada rozdziały i słówka; obrazki (wyszukane na wolnych licencjach albo wygenerowane
 przez AI) i wymowę system przygotowuje raz, po zapisie słówka, a admin je zatwierdza.
 
-**Status:** projektowanie. Dokument projektowy:
+**Status:** gotowa część dziecięca (M2), w przygotowaniu panel admina i pipeline AI. Dokument projektowy:
 [docs/superpowers/specs/2026-12-04-englishkidsapp-design.md](docs/superpowers/specs/2026-12-04-englishkidsapp-design.md)
 
 Stos: TypeScript (Hono + React + Vite), PostgreSQL 16, Docker.
@@ -47,6 +47,19 @@ Testy (wymagają działającego `postgres` z docker compose):
 ```bash
 pnpm lint && pnpm typecheck && pnpm test
 ```
+
+Testy przeglądarkowe (Playwright: komputer, iPad, iPhone) wymagają działającej aplikacji z `docker compose up --build`:
+
+```bash
+pnpm --filter @ek/web exec playwright install chromium webkit
+```
+
+```bash
+pnpm --filter @ek/web e2e
+```
+
+Polskie polecenia głosowe są w `apps/web/src/assets/prompts/`; generuje je `apps/web/scripts/make-prompts.sh`
+(wymaga Dockera).
 
 Konfiguracja: wszystkie zmienne mają prefiks `EK_` — opis w [.env.example](.env.example).
 
