@@ -30,7 +30,7 @@ describe("/healthz", () => {
     });
     const res = await app.request("/healthz");
     expect(res.status).toBe(503);
-    expect((await res.json()).db).toBe("error");
+    expect(Health.parse(await res.json()).db).toBe("error");
   });
 
   it("returns json 404 for unknown api route", async () => {

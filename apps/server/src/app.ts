@@ -3,6 +3,8 @@ import { Hono } from "hono";
 import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
 import { healthRoutes } from "./routes/health.js";
+import { mediaRoutes } from "./routes/media.js";
+import { publicRoutes } from "./routes/public.js";
 
 export interface AppDeps {
   config: Config;
@@ -28,6 +30,8 @@ export function createApp(deps: AppDeps): Hono {
   }
 
   app.route("/", healthRoutes(config, pingDb));
+  app.route("/", publicRoutes(db));
+  app.route("/", mediaRoutes(config.mediaDir));
 
   app.notFound((c) =>
     c.req.path.startsWith("/api/") ? c.json({ error: "not_found" }, 404) : c.text("Not found", 404),
