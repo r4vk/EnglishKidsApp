@@ -1,8 +1,216 @@
 /* Admin panel: for an adult reader, built from the child app's tokens (theme.css). */
 .admin {
-  max-width: 960px;
+  max-width: 980px;
   margin: 0 auto;
-  padding: 16px 20px 64px;
-  font-family: "Andika", system-ui, sans-serif;
+  padding: 0 20px 64px;
   color: var(--ink);
+  font-size: 17px;
+  line-height: 1.45;
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: auto;
+}
+
+.admin h1 {
+  font-size: 28px;
+  margin: 12px 0 16px;
+}
+
+.admin h2 {
+  font-size: 20px;
+  margin: 0 0 12px;
+}
+
+.admin-dev {
+  margin: 0 -20px;
+  padding: 6px 20px;
+  background: var(--sun);
+  font-weight: 700;
+  text-align: center;
+}
+
+.admin-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 2px solid var(--margin);
+}
+
+.admin-brand {
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.admin-me {
+  font-size: 15px;
+}
+
+.admin a {
+  color: var(--ink);
+}
+
+.admin button {
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.admin button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.admin button.admin-primary {
+  background: var(--ink);
+  color: #fff;
+}
+
+.admin button.admin-danger {
+  border-color: var(--oops);
+  color: #b3283e;
+}
+
+.admin button.admin-link {
+  border: 0;
+  padding: 6px 0;
+  background: none;
+  text-decoration: underline;
+}
+
+.admin-error {
+  padding: 10px 14px;
+  border-left: 6px solid var(--oops);
+  background: #fff;
+}
+
+.admin-list {
+  list-style: none;
+  margin: 0 0 28px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.admin-card {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 2px solid var(--grid);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.admin-thumb {
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  background: var(--paper);
+  object-fit: contain;
+}
+
+.admin-card-main a {
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.admin-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 15px;
+}
+
+.admin-badge {
+  padding: 1px 10px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.admin-badge-published,
+.admin-badge-approved {
+  background: var(--ok);
+  color: #fff;
+}
+
+.admin-badge-draft,
+.admin-badge-pending {
+  background: var(--grid);
+}
+
+.admin-badge-hidden {
+  background: var(--oops);
+  color: #fff;
+}
+
+.admin-badge-needs_review {
+  background: var(--sun);
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.admin-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  padding: 16px;
+  border: 2px dashed var(--grid);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.admin-form h2 {
+  flex-basis: 100%;
+}
+
+.admin-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 15px;
+}
+
+.admin input {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 2px solid var(--grid);
+  border-radius: 10px;
+  font: inherit;
+}
+
+.admin input[type="number"] {
+  width: 90px;
+}
+
+@media (max-width: 640px) {
+  .admin-card {
+    grid-template-columns: 48px 1fr;
+  }
+
+  .admin-thumb {
+    width: 48px;
+    height: 48px;
+  }
+
+  .admin-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
 }
