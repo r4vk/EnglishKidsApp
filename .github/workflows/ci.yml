@@ -56,7 +56,7 @@ jobs:
           --health-interval 2s --health-timeout 3s --health-retries 30
     env:
       EK_DATABASE_URL: postgres://ek:dev@localhost:5432/englishkids_e2e
-      EK_MEDIA_DIR: ${{ runner.temp }}/media
+      EK_MEDIA_DIR: ${{ github.workspace }}/.e2e-media
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
