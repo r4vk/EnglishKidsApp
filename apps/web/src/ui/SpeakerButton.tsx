@@ -10,10 +10,12 @@ type Props = {
   onPlay?: () => void;
   className?: string;
   style?: CSSProperties;
+  /** Marks the question's stimulus for end-to-end tests. */
+  stimulus?: boolean;
 };
 
 /** Orange speaker: tapping plays the word (the sound form is always orange). */
-export function SpeakerButton({ url, size, wordId, heard, onPlay, className, style }: Props) {
+export function SpeakerButton({ url, size, wordId, heard, onPlay, className, style, stimulus }: Props) {
   const player = usePlayer();
   return (
     <button
@@ -22,6 +24,7 @@ export function SpeakerButton({ url, size, wordId, heard, onPlay, className, sty
       style={{ width: size, height: size, ...style }}
       aria-label="Posłuchaj"
       data-word-id={wordId}
+      data-stimulus={stimulus || undefined}
       onClick={() => {
         onPlay?.();
         void player.play(url);

@@ -2,14 +2,15 @@ import { useState, useSyncExternalStore } from "react";
 import { AudioProvider, usePlayer } from "./audio/AudioProvider.js";
 import type { Player } from "./audio/player.js";
 import { useContent } from "./content.js";
+import { ModuleRunner } from "./exercises/ModuleRunner.js";
 import { useNav } from "./nav.js";
 import { browserProgressStore, type ProgressStore } from "./progress.js";
 import { ChaptersScreen } from "./screens/ChaptersScreen.js";
 import { CreditsScreen } from "./screens/CreditsScreen.js";
+import { DoneScreen } from "./screens/DoneScreen.js";
 import { ErrorScreen } from "./screens/ErrorScreen.js";
 import { ExercisesScreen } from "./screens/ExercisesScreen.js";
 import { StartScreen } from "./screens/StartScreen.js";
-import { Frame } from "./ui/Frame.js";
 
 /** Tests inject a fake player and an in-memory progress store. */
 export function App({ player, progress }: { player?: Player; progress?: ProgressStore }) {
@@ -73,12 +74,27 @@ function Child({ store }: { store: ProgressStore }) {
         />
       );
     }
-    default:
-      // module and done screens arrive with the exercises (Task 7)
+    case "module": {
+      const chapter = chapterOf(screen.chapterId);
+      if (!chapter) return null;
+      const { kind } = screen;
       return (
-        <Frame onBack={back}>
-          <span />
-        </Frame>
+        <ModuleRunner
+          chapter={chapter}
+          kind={kind}
+          bundle={bundle}
+          progress={store}
+          onBack={back}
+          onDone={() => open({ name: "done", chapterId: chapter.id, kind })}
+        />
+      );
+    }
+    case "done":
+      return (
+        <DoneScreen
+          onAgain={() => open({ name: "module", chapterId: screen.chapterId, kind: screen.kind })}
+          onHome={back}
+        />
       );
   }
 }
