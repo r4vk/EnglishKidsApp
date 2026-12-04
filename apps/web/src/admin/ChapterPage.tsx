@@ -25,6 +25,7 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
 
   // While the worker is busy with any word, look again every few seconds.
   const working = chapter?.words.some((w) => w.jobs.some((j) => j.status !== "failed")) ?? false;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each fresh chapter arms the next refresh
   useEffect(() => {
     if (!working) return;
     const timer = setTimeout(() => {
