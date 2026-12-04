@@ -47,6 +47,7 @@ export function fakeApi(over: Partial<{ [K in keyof AdminApi]: AdminApi[K] }> = 
     setChapterStatus: vi.fn(async () => summary()),
     deleteChapter: vi.fn(async () => undefined),
     addWord: vi.fn(async () => word()),
+    addWords: vi.fn(async () => detail([])),
     updateWord: vi.fn(async () => word()),
     moveWord: vi.fn(async () => [] as AdminWord[]),
     approveWord: vi.fn(async () => word()),

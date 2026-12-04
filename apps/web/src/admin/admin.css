@@ -422,3 +422,34 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* New words table */
+.admin-word-table table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0 12px;
+}
+
+.admin-word-table th {
+  text-align: left;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-soft, #5b6478);
+  padding: 0 6px 4px;
+}
+
+.admin-word-table td {
+  padding: 3px 6px;
+  width: 50%;
+}
+
+.admin-word-table input {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 17px;
+  padding: 8px 10px;
+}
+
+.admin-add-words {
+  margin: 8px 0 16px;
+}

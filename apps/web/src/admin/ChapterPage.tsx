@@ -6,6 +6,7 @@ import { InvisibleNote, STATUS_LABEL } from "./ChaptersPage.js";
 import { errorMessage } from "./messages.js";
 import { publishBlocker } from "./publish.js";
 import { WordRow } from "./WordRow.js";
+import { WordTable } from "./WordTable.js";
 
 const POLL_MS = 3000;
 
@@ -14,8 +15,6 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
   const [chapter, setChapter] = useState<AdminChapterDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [text, setText] = useState("");
-  const [hint, setHint] = useState("");
   const [renaming, setRenaming] = useState<{ number: string; title: string } | null>(null);
 
   // Each load gets a number; only the newest answer is shown, so a slow poll cannot undo a later action's result.
@@ -63,13 +62,11 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
     [load],
   );
 
-  const add = async (e: FormEvent) => {
-    e.preventDefault();
-    if (await act(() => api.addWord(chapterId, { text, aiHint: hint }))) {
-      setText("");
-      setHint("");
-    }
-  };
+  /** The table saved a list: show the new words and the AI budget as they are now. */
+  const onSaved = useCallback(() => {
+    load().catch((e: unknown) => setError(errorMessage(e)));
+    setAiRefresh((n) => n + 1);
+  }, [load]);
 
   const rename = async (e: FormEvent) => {
     e.preventDefault();
@@ -167,6 +164,8 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
             )}
           </div>
 
+          <WordTable api={api} chapterId={chapterId} startOpen={chapter.words.length === 0} onSaved={onSaved} />
+
           {chapter.words.length === 0 ? (
             <p>Ten rozdział nie ma jeszcze słówek.</p>
           ) : (
@@ -186,26 +185,6 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
               ))}
             </ul>
           )}
-
-          <form className="admin-form" onSubmit={add}>
-            <h2>Nowe słówko</h2>
-            <label>
-              Słówko
-              <input required maxLength={40} value={text} onChange={(e) => setText(e.target.value)} />
-            </label>
-            <label>
-              Podpowiedź dla AI (opcjonalnie)
-              <input
-                maxLength={200}
-                placeholder="np. bat = zwierzę"
-                value={hint}
-                onChange={(e) => setHint(e.target.value)}
-              />
-            </label>
-            <button type="submit" className="admin-primary" disabled={busy}>
-              Dodaj słówko
-            </button>
-          </form>
         </>
       )}
     </main>

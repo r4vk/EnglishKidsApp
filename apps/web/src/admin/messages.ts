@@ -8,6 +8,7 @@ const MESSAGES: Record<string, string> = {
   too_large: "Plik jest za duży (obrazek do 10 MB, nagranie do 2 MB).",
   cover_not_in_chapter: "Okładką może być tylko słówko z tego rozdziału.",
   invalid: "Sprawdź pola formularza.",
+  text_required: "Słówko bez angielskiego musi mieć polski — wpisz jedno albo drugie.",
   not_found: "Tego już nie ma — odśwież stronę.",
   forbidden: "To konto nie ma dostępu do panelu.",
   nothing_to_retry: "Nie ma nieudanych zadań do ponowienia — odśwież stronę.",

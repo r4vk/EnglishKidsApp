@@ -23,15 +23,19 @@ const row = async (text: string) =>
   (await screen.findByText(text, { selector: "strong" })).closest("li") as HTMLElement;
 
 describe("chapter page", () => {
-  test("adds a word", async () => {
+  test("adds words with the table in an empty chapter", async () => {
     const { api } = setup([]);
     await screen.findByRole("heading", { name: /Animals/ });
-    await userEvent.type(screen.getByLabelText("Słówko"), "bat");
-    await userEvent.type(screen.getByLabelText("Podpowiedź dla AI (opcjonalnie)"), "zwierzę");
-    await userEvent.click(screen.getByRole("button", { name: "Dodaj słówko" }));
-    expect(api.addWord).toHaveBeenCalledWith(1, { text: "bat", aiHint: "zwierzę" });
+    await userEvent.type(screen.getByRole("textbox", { name: "polski, wiersz 1" }), "nietoperz");
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz listę (1)" }));
+    expect(api.addWords).toHaveBeenCalledWith(1, [{ pl: "nietoperz" }]);
     expect(api.chapter).toHaveBeenCalledTimes(2); // reloaded from the server
-    expect(screen.getByLabelText("Słówko")).toHaveValue("");
+  });
+
+  test("in a chapter with words the table is folded", async () => {
+    setup([word({ id: 1, text: "cat" })]);
+    expect(await screen.findByRole("button", { name: "+ Dodaj słówka" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "polski, wiersz 1" })).not.toBeInTheDocument();
   });
 
   test("shows what a word is missing", async () => {
