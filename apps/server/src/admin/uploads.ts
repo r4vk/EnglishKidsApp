@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -73,13 +74,22 @@ async function formFile(c: Context, maxBytes: number) {
   return { form, bytes: new Uint8Array(await file.arrayBuffer()) };
 }
 
-/** Same bytes = same file name; reuse the asset row (and refresh its licence details for a picture). */
+/**
+ * Same bytes = same file name, so the asset row is reused. Licence fields sent with this upload replace the
+ * stored ones; fields left empty keep them, so re-uploading a picture cannot silently drop an attribution.
+ */
 async function upsertAsset(db: Db, values: typeof assets.$inferInsert): Promise<number> {
-  const { kind: _k, source: _s, fileName: _f, ...update } = values;
   const [row] = await db
     .insert(assets)
     .values(values)
-    .onConflictDoUpdate({ target: assets.fileName, set: update })
+    .onConflictDoUpdate({
+      target: assets.fileName,
+      set: {
+        license: sql`coalesce(excluded.license, ${assets.license})`,
+        author: sql`coalesce(excluded.author, ${assets.author})`,
+        sourceUrl: sql`coalesce(excluded.source_url, ${assets.sourceUrl})`,
+      },
+    })
     .returning({ id: assets.id });
   return (row as { id: number }).id;
 }

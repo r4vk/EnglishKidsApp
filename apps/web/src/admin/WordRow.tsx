@@ -157,6 +157,13 @@ export function WordRow({ word: w, isCover, isFirst, isLast, busy, api, act, onS
 
       <details className="admin-media" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>Obrazek i nagranie</summary>
+        {w.image && (
+          <p className="admin-licence">
+            {w.image.license
+              ? `Licencja: ${w.image.license}${w.image.author ? ` · autor: ${w.image.author}` : ""}`
+              : "Bez licencji: obrazek nie trafi do „Autorów ilustracji”."}
+          </p>
+        )}
         {w.candidates.length > 0 && (
           <div className="admin-candidates">
             <span>Propozycje obrazków:</span>

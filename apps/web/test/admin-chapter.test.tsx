@@ -60,6 +60,17 @@ describe("chapter page", () => {
     expect(api.uploadAudio).toHaveBeenCalledWith(7, mp3);
   });
 
+  test("shows the stored licence of the picture", async () => {
+    setup([
+      complete({ id: 1, text: "a", image: { license: "CC BY 4.0", author: "Ala", sourceUrl: null } }),
+      complete({ id: 2, text: "b", image: { license: null, author: null, sourceUrl: null } }),
+    ]);
+    expect(within(await row("a")).getByText("Licencja: CC BY 4.0 · autor: Ala")).toBeInTheDocument();
+    expect(
+      within(await row("b")).getByText("Bez licencji: obrazek nie trafi do „Autorów ilustracji”."),
+    ).toBeInTheDocument();
+  });
+
   test("shows an upload error in Polish", async () => {
     setup([word({ id: 7, text: "cat" })], {
       uploadImage: vi.fn(async () => Promise.reject(new AdminApiError(415, "unsupported_media"))),

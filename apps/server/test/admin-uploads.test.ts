@@ -84,6 +84,27 @@ describe("admin uploads", () => {
     expect(credits.map((c) => c.author)).toContain("Ala");
   });
 
+  // Uploading the same picture again (e.g. for another word) must not silently drop a CC BY attribution.
+  it("uploading the same picture without licence fields keeps its licence", async () => {
+    const ch = await makeChapter(db, {
+      number: 1,
+      words: [
+        { text: "a", image: false },
+        { text: "b", image: false },
+      ],
+    });
+    const png = await sharp({ create: { width: 32, height: 32, channels: 3, background: "#123" } })
+      .png()
+      .toBuffer();
+    await upload(`/words/${ch.words[0]!.id}/image`, blob(png), "a.png", { license: "CC BY 4.0", author: "Ala" });
+    const again = AdminWord.parse(await (await upload(`/words/${ch.words[1]!.id}/image`, blob(png), "b.png")).json());
+    expect(again.image).toEqual({ license: "CC BY 4.0", author: "Ala", sourceUrl: null });
+    const changed = AdminWord.parse(
+      await (await upload(`/words/${ch.words[1]!.id}/image`, blob(png), "b.png", { author: "Ola" })).json(),
+    );
+    expect(changed.image).toEqual({ license: "CC BY 4.0", author: "Ola", sourceUrl: null });
+  });
+
   it("a picture without a licence stays out of the credits", async () => {
     const ch = await makeChapter(db, {
       number: 1,
