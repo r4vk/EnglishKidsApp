@@ -85,8 +85,10 @@ export async function requeueStale(db: Db, olderThan: Date): Promise<number> {
     .update(jobs)
     .set({ status: "failed", error: "Zadanie przerwane (restart workera)." })
     .where(and(stale, gte(jobs.attempts, MAX_ATTEMPTS)))
-    .returning({ id: jobs.id });
+    .returning({ id: jobs.id, wordId: jobs.wordId });
   const queued = await db.update(jobs).set({ status: "queued" }).where(stale).returning({ id: jobs.id });
+  // A job that gave up must show as an error on its word, not leave it "w toku…" forever.
+  for (const wordId of new Set(failed.map((f) => f.wordId))) if (wordId !== null) await refreshWordStatus(db, wordId);
   return failed.length + queued.length;
 }
 
@@ -151,5 +153,10 @@ export async function refreshWordStatus(db: Db, wordId: number): Promise<void> {
     active: list.some((j) => j.status !== "failed"),
     failed: list.filter((j) => j.status === "failed").map((j) => j.type),
   });
-  if (status !== row.status) await db.update(words).set({ status }).where(eq(words.id, wordId));
+  // Compare-and-set: if the admin changed the status meanwhile (e.g. approved the word), theirs stands.
+  if (status !== row.status)
+    await db
+      .update(words)
+      .set({ status })
+      .where(and(eq(words.id, wordId), eq(words.status, row.status)));
 }

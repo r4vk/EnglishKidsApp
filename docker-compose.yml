@@ -8,8 +8,9 @@ services:
       POSTGRES_USER: ek
       POSTGRES_PASSWORD: dev
       POSTGRES_DB: englishkids
+    # Tylko z tego komputera: baza z hasłem `dev` nie może być widoczna w sieci.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
@@ -32,7 +33,7 @@ services:
       EK_APP_ENV: dev
       EK_DATABASE_URL: postgres://ek:dev@postgres:5432/englishkids
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       - media:/data/media
 
@@ -52,6 +53,8 @@ services:
     healthcheck:
       disable: true
     restart: unless-stopped
+    # Na SIGTERM worker kończy bieżące zadanie (wywołanie OpenAI ma limit 120 s); Docker domyślnie czeka tylko 10 s.
+    stop_grace_period: 120s
 
   # Jednorazowo: przykładowe rozdziały (idempotentne — kolejne uruchomienia niczego nie dublują).
   seed:

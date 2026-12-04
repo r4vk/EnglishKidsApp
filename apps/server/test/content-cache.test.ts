@@ -67,4 +67,26 @@ describe("ContentCache", () => {
     fail = false;
     expect((await cache.get()).bundle.chapters[0]?.title).toBe("A");
   });
+
+  it("invalidate during an in-flight load makes the next reader load the new state", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    let calls = 0;
+    const load = async () => {
+      calls++;
+      if (calls === 1) {
+        await gate;
+        return data("old");
+      }
+      return data("new");
+    };
+    const cache = new ContentCache(load);
+    const first = cache.get();
+    cache.invalidate();
+    release();
+    expect((await first).bundle.chapters[0]?.title).toBe("old");
+    expect((await cache.get()).bundle.chapters[0]?.title).toBe("new");
+  });
 });

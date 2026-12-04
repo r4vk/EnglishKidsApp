@@ -7,7 +7,7 @@ import { z } from "zod";
 import type { Db } from "../db/client.js";
 import { assets } from "../db/schema.js";
 import { storeMediaFile } from "../media-store.js";
-import { setWordAssets } from "../word-assets.js";
+import { setWordAssets, wordRow } from "../word-assets.js";
 import type { AdminEnv } from "./auth.js";
 import { HttpError, idParam } from "./http.js";
 import type { AdminDeps } from "./routes.js";
@@ -112,7 +112,7 @@ export function uploadRoutes({ db, content, config }: AdminDeps): Hono<AdminEnv>
         if (e instanceof UnsupportedMedia) throw new HttpError(415, "unsupported_media");
         throw e;
       }
-      await setWordAssets(db, id, {}); // 404 before anything is written
+      await wordRow(db, id); // 404 before anything is written; the approval stays until the file is stored
       const fileName = await storeMediaFile(config.mediaDir, image.webp, "webp");
       const assetId = await upsertAsset(db, {
         kind: "image",
@@ -131,7 +131,7 @@ export function uploadRoutes({ db, content, config }: AdminDeps): Hono<AdminEnv>
       const id = idParam(c, "id");
       const { bytes } = await formFile(c, AUDIO_MAX_BYTES);
       if (!isMp3(bytes)) throw new HttpError(415, "unsupported_media");
-      await setWordAssets(db, id, {});
+      await wordRow(db, id);
       const fileName = await storeMediaFile(config.mediaDir, bytes, "mp3");
       const assetId = await upsertAsset(db, { kind: "audio", source: "upload", fileName, mime: "audio/mpeg" });
       const word = await setWordAssets(db, id, { audioAssetId: assetId });

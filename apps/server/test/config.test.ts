@@ -71,3 +71,47 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ EK_APP_ENV: "staging" })).toThrow(ConfigError);
   });
 });
+
+describe("secrets from files (Docker secrets)", () => {
+  const files: Record<string, string> = {
+    "/run/secrets/openai_api_key": "sk-from-file\n",
+    "/run/secrets/db_url": "postgres://englishkids:fromfile@db:5432/englishkids_prod\n",
+    "/run/secrets/empty": "\n",
+  };
+  const read = (path: string) => {
+    const v = files[path];
+    if (v === undefined) throw new Error(`ENOENT: no such file, open '${path}'`);
+    return v;
+  };
+  const { EK_OPENAI_API_KEY: _k, ...prodNoKey } = prodOk;
+
+  it("reads EK_OPENAI_API_KEY_FILE and trims the trailing newline", () => {
+    const c = loadConfig({ ...prodNoKey, EK_OPENAI_API_KEY_FILE: "/run/secrets/openai_api_key" }, read);
+    expect(c.openaiApiKey).toBe("sk-from-file");
+  });
+
+  it("reads EK_DATABASE_URL_FILE", () => {
+    const c = loadConfig({ ...prodOk, EK_DATABASE_URL: undefined, EK_DATABASE_URL_FILE: "/run/secrets/db_url" }, read);
+    expect(c.databaseUrl).toBe("postgres://englishkids:fromfile@db:5432/englishkids_prod");
+  });
+
+  it("refuses a value and a file for the same variable", () => {
+    expect(() => loadConfig({ ...prodOk, EK_OPENAI_API_KEY_FILE: "/run/secrets/openai_api_key" }, read)).toThrowError(
+      expect.objectContaining({ problems: [expect.stringContaining("EK_OPENAI_API_KEY and EK_OPENAI_API_KEY_FILE")] }),
+    );
+  });
+
+  it("names the variable, never the content, when the file is missing or empty", () => {
+    for (const path of ["/run/secrets/nope", "/run/secrets/empty"]) {
+      try {
+        loadConfig({ ...prodNoKey, EK_OPENAI_API_KEY_FILE: path }, read);
+        expect.unreachable();
+      } catch (e) {
+        expect(e).toBeInstanceOf(ConfigError);
+        const text = (e as ConfigError).problems.join(" ");
+        expect(text).toContain("EK_OPENAI_API_KEY_FILE");
+        expect(text).not.toContain("sk-");
+      }
+    }
+  });
+});

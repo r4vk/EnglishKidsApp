@@ -36,7 +36,14 @@ const MIME: Record<string, string> = { ".svg": "image/svg+xml", ".mp3": "audio/m
 
 type AssetMeta = Pick<typeof assets.$inferInsert, "license" | "author" | "sourceUrl" | "attributionText">;
 
-async function storeAsset(db: Db, mediaDir: string, file: string, kind: "image" | "audio", meta: AssetMeta) {
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/** The seed is demo content; on prod it runs only when asked for explicitly. */
+export function seedAllowed(env: string, argv: readonly string[]): boolean {
+  return env !== "prod" || argv.includes("--allow-prod");
+}
+
+async function storeAsset(db: Db | Tx, mediaDir: string, file: string, kind: "image" | "audio", meta: AssetMeta) {
   const ext = extname(file);
   const fileName = await storeMediaFile(mediaDir, await readFile(join(assetsDir, file)), ext.slice(1));
   const [existing] = await db.select().from(assets).where(eq(assets.fileName, fileName));
@@ -63,24 +70,27 @@ export async function seed(db: Db, mediaDir: string): Promise<{ chapters: number
       }
       continue;
     }
-    const [row] = await db
-      .insert(chapters)
-      .values({ number: ch.number, title: ch.title, sortOrder: ch.number, status: "published" })
-      .returning({ id: chapters.id });
-    const chapterId = (row as { id: number }).id;
-    for (const [i, w] of ch.words.entries()) {
-      const imageAssetId = await storeAsset(db, mediaDir, w.image.file, "image", {
-        license: w.image.license,
-        author: w.image.author,
-        sourceUrl: w.image.sourceUrl,
-        attributionText: w.image.attribution,
-      });
-      const audioAssetId = await storeAsset(db, mediaDir, w.audio.file, "audio", {});
-      await db
-        .insert(words)
-        .values({ chapterId, text: w.text, status: "approved", imageAssetId, audioAssetId, sortOrder: i });
-      inserted.words++;
-    }
+    // One transaction per chapter: a failure (e.g. the media volume) leaves no half chapter behind.
+    await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(chapters)
+        .values({ number: ch.number, title: ch.title, sortOrder: ch.number, status: "published" })
+        .returning({ id: chapters.id });
+      const chapterId = (row as { id: number }).id;
+      for (const [i, w] of ch.words.entries()) {
+        const imageAssetId = await storeAsset(tx, mediaDir, w.image.file, "image", {
+          license: w.image.license,
+          author: w.image.author,
+          sourceUrl: w.image.sourceUrl,
+          attributionText: w.image.attribution,
+        });
+        const audioAssetId = await storeAsset(tx, mediaDir, w.audio.file, "audio", {});
+        await tx
+          .insert(words)
+          .values({ chapterId, text: w.text, status: "approved", imageAssetId, audioAssetId, sortOrder: i });
+        inserted.words++;
+      }
+    });
     inserted.chapters++;
   }
   return inserted;

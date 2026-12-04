@@ -110,7 +110,7 @@ jobs:
             type=sha,prefix=sha-,format=long
             type=semver,pattern=v{{version}}
           flavor: |
-            latest=${{ startsWith(github.ref, 'refs/tags/v') }}
+            latest=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-') }}
       - uses: docker/build-push-action@v7
         with:
           context: .

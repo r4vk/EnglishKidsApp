@@ -1,4 +1,4 @@
-import { Credit } from "@ek/shared";
+import { Credit } from "@ek/shared/public";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { Icon } from "../ui/icons.js";

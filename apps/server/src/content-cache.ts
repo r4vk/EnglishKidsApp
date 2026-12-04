@@ -21,6 +21,8 @@ export class ContentCache {
   private snapshot: ContentSnapshot | null = null;
   private loadedAt = 0;
   private pending: Promise<ContentSnapshot> | null = null;
+  /** Bumped by invalidate(): a load that started earlier may still answer its own readers, but is not kept. */
+  private generation = 0;
   private readonly ttlMs: number;
   private readonly now: () => number;
 
@@ -34,21 +36,29 @@ export class ContentCache {
 
   async get(): Promise<ContentSnapshot> {
     if (this.snapshot && this.now() - this.loadedAt < this.ttlMs) return this.snapshot;
-    this.pending ??= this.refresh().finally(() => {
-      this.pending = null;
-    });
+    if (!this.pending) {
+      const p = this.refresh(this.generation).finally(() => {
+        if (this.pending === p) this.pending = null;
+      });
+      this.pending = p;
+    }
     return this.pending;
   }
 
   invalidate(): void {
+    this.generation++;
     this.snapshot = null;
+    this.pending = null;
   }
 
-  private async refresh(): Promise<ContentSnapshot> {
+  private async refresh(generation: number): Promise<ContentSnapshot> {
     const data = await this.load();
     const version = createHash("sha256").update(JSON.stringify(data)).digest("hex").slice(0, 16);
-    this.snapshot = { etag: `"${version}"`, bundle: { version, chapters: data.chapters }, credits: data.credits };
-    this.loadedAt = this.now();
-    return this.snapshot;
+    const snapshot = { etag: `"${version}"`, bundle: { version, chapters: data.chapters }, credits: data.credits };
+    if (generation === this.generation) {
+      this.snapshot = snapshot;
+      this.loadedAt = this.now();
+    }
+    return snapshot;
   }
 }

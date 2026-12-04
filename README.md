@@ -95,6 +95,13 @@ EK_OPENAI_API_KEY=… pnpm --filter @ek/server ai-smoke apple
 
 Konfiguracja: wszystkie zmienne mają prefiks `EK_` — opis w [.env.example](.env.example).
 
+## Produkcja
+
+Obraz `ghcr.io/r4vk/englishkidsapp:vX.Y.Z` (amd64 + arm64) buduje CI z tagu `v*`. Aplikacja działa za Cloudflare
+Tunnel; panel chroni Cloudflare Access. Klucz OpenAI trafia do kontenerów jako Docker secret
+(`EK_OPENAI_API_KEY_FILE`), nie jako zmienna środowiskowa. Instalacja: [deploy/INSTALL.md](deploy/INSTALL.md).
+Wydania, rollback, wymiana klucza i odtwarzanie z backupu: [deploy/RUNBOOK.md](deploy/RUNBOOK.md).
+
 ## Licencja
 
 Kod: [MIT](LICENSE). Ilustracje i nagrania wyświetlane w aplikacji mają własne licencje,

@@ -89,13 +89,44 @@ function prodProblems(c: Config): string[] {
   if (!c.cfAccessTeamDomain) problems.push("EK_CF_ACCESS_TEAM_DOMAIN is required in prod");
   if (!c.cfAccessAud) problems.push("EK_CF_ACCESS_AUD is required in prod");
   if (c.aiProvider !== "openai") problems.push("EK_AI_PROVIDER must be openai in prod");
-  if (!c.openaiApiKey) problems.push("EK_OPENAI_API_KEY is required in prod");
+  if (!c.openaiApiKey) problems.push("EK_OPENAI_API_KEY (or EK_OPENAI_API_KEY_FILE) is required in prod");
   if (c.buildSha === "dev") problems.push("EK_BUILD_SHA must be set to the image commit in prod");
   return problems;
 }
 
-export function loadConfig(env: Record<string, string | undefined>): Config {
-  const parsed = Env.safeParse(env);
+/** Variables that may instead come from a file, e.g. a Docker secret mounted at /run/secrets/<name>. */
+const FILE_VARS = ["EK_OPENAI_API_KEY", "EK_DATABASE_URL"] as const;
+
+type RawEnv = Record<string, string | undefined>;
+const readUtf8 = (path: string) => readFileSync(path, "utf8");
+
+/** Replaces `X_FILE` with `X` read from that file (trimmed). Errors name the variable and path, never the content. */
+function resolveFileVars(env: RawEnv, read: (path: string) => string): RawEnv {
+  const out = { ...env };
+  const problems: string[] = [];
+  for (const name of FILE_VARS) {
+    const path = env[`${name}_FILE`]?.trim();
+    if (!path) continue;
+    if (env[name]?.trim()) {
+      problems.push(`${name} and ${name}_FILE are both set; keep one`);
+      continue;
+    }
+    let value: string;
+    try {
+      value = read(path).trim();
+    } catch {
+      problems.push(`${name}_FILE: cannot read ${path}`);
+      continue;
+    }
+    if (value === "") problems.push(`${name}_FILE: ${path} is empty`);
+    else out[name] = value;
+  }
+  if (problems.length > 0) throw new ConfigError(problems);
+  return out;
+}
+
+export function loadConfig(env: RawEnv, readSecret: (path: string) => string = readUtf8): Config {
+  const parsed = Env.safeParse(resolveFileVars(env, readSecret));
   if (!parsed.success) {
     throw new ConfigError(parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`));
   }

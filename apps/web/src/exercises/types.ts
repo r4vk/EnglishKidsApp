@@ -1,4 +1,4 @@
-import type { PublicWord } from "@ek/shared";
+import type { PublicWord } from "@ek/shared/public";
 import type { ExerciseKind } from "../engine/kinds.js";
 import type { WordPool } from "../engine/questions.js";
 import type { Rng } from "../engine/random.js";

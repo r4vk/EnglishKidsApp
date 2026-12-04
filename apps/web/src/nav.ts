@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer } from "react";
+import { useCallback, useEffect, useReducer, useRef } from "react";
 import type { ExerciseKind } from "./engine/kinds.js";
 
 /** Screens of the child part. No URL routing: every visit starts at Start, which also unlocks audio. */
@@ -25,16 +25,30 @@ export function navReducer(screen: Screen, action: NavAction): Screen {
   }
 }
 
-/** Screen state wired to browser history, so the Android/browser back button steps back inside the app. */
+/**
+ * Screen state wired to browser history, so the Android/browser back button steps back inside the app.
+ * The app owns at most one history entry: back pops it and puts it back while the child is not on Start,
+ * so a long session does not pile up entries the browser's back button would have to walk through.
+ */
 export function useNav(): [Screen, (to: Screen) => void, () => void] {
   const [screen, dispatch] = useReducer(navReducer, { name: "start" });
+  const current = useRef(screen);
+  current.current = screen;
+  const guarded = useRef(false);
   useEffect(() => {
-    const onPop = () => dispatch({ type: "back" });
+    const onPop = () => {
+      guarded.current = navReducer(current.current, { type: "back" }).name !== "start";
+      if (guarded.current) window.history.pushState(null, "");
+      dispatch({ type: "back" });
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
   const open = useCallback((to: Screen) => {
-    window.history.pushState(null, "");
+    if (!guarded.current) {
+      window.history.pushState(null, "");
+      guarded.current = true;
+    }
     dispatch({ type: "open", to });
   }, []);
   const back = useCallback(() => window.history.back(), []);

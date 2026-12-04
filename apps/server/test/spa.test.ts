@@ -39,6 +39,14 @@ describe("spa", () => {
     expect(res.headers.get("cache-control")).toContain("immutable");
   });
 
+  it("serves index for a client route with a dot, but not for a missing file", async () => {
+    const page = await app.request("/admin/words/v1.2", { headers: { Accept: "text/html,*/*" } });
+    expect(page.status).toBe(200);
+    expect(page.headers.get("content-type")).toContain("text/html");
+    expect((await app.request("/logo.png", { headers: { Accept: "image/*" } })).status).toBe(404);
+    expect((await app.request("/assets/gone.js", { headers: { Accept: "text/html" } })).status).toBe(404);
+  });
+
   it("serves other static files", async () => {
     expect((await app.request("/favicon.svg")).status).toBe(200);
   });

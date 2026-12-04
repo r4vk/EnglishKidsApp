@@ -1,5 +1,5 @@
 import type { AdminChapterDetail } from "@ek/shared";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { AiBanner } from "./AiBanner.js";
 import type { AdminApi } from "./api.js";
 import { InvisibleNote, STATUS_LABEL } from "./ChaptersPage.js";
@@ -17,7 +17,15 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
   const [hint, setHint] = useState("");
   const [renaming, setRenaming] = useState<{ number: string; title: string } | null>(null);
 
-  const load = useCallback(() => api.chapter(chapterId).then(setChapter), [api, chapterId]);
+  // Each load gets a number; only the newest answer is shown, so a slow poll cannot undo a later action's result.
+  const loads = useRef(0);
+  const [aiRefresh, setAiRefresh] = useState(0);
+  const load = useCallback(() => {
+    const mine = ++loads.current;
+    return api.chapter(chapterId).then((c) => {
+      if (mine === loads.current) setChapter(c);
+    });
+  }, [api, chapterId]);
 
   useEffect(() => {
     load().catch((e: unknown) => setError(errorMessage(e)));
@@ -42,6 +50,7 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
       try {
         await action();
         await load();
+        setAiRefresh((n) => n + 1); // the action may have queued paid work: show the budget as it is now
         return true;
       } catch (e) {
         setError(errorMessage(e));
@@ -75,7 +84,7 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
       <button type="button" className="admin-link" onClick={onBack}>
         ← Rozdziały
       </button>
-      <AiBanner api={api} />
+      <AiBanner api={api} refreshKey={aiRefresh} />
       {error && (
         <p className="admin-error" role="alert">
           {error}

@@ -1,4 +1,4 @@
-import type { BundleChapter, PublicWord } from "@ek/shared";
+import type { BundleChapter, PublicWord } from "@ek/shared/public";
 import { useEffect } from "react";
 import { usePlayer } from "../audio/AudioProvider.js";
 import { prefetchWords } from "../content.js";

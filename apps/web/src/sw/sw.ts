@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import type { ContentBundle } from "@ek/shared";
+import type { ContentBundle } from "@ek/shared/public";
 import { contentDecision, mediaToPrune, navigationFallback, routeRequest } from "./strategy.js";
 
 // Service worker (spec 6.5): the app shell, the content bundle and all media live in Cache Storage,

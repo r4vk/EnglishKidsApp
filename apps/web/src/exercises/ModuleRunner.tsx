@@ -1,4 +1,4 @@
-import type { BundleChapter, PublicWord } from "@ek/shared";
+import type { BundleChapter, PublicWord } from "@ek/shared/public";
 import { type ComponentType, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePlayer } from "../audio/AudioProvider.js";
 import { PROMPTS } from "../audio/prompts.js";

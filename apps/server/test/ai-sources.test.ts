@@ -7,6 +7,7 @@ import { fakeFetch, json } from "./helpers/fake-fetch.js";
 
 const OPENVERSE = "https://api.openverse.org/v1/images/";
 const COMMONS = "https://commons.wikimedia.org/w/api.php";
+const UP = "https://upload.wikimedia.org/thumb";
 
 const openverseReply = json({
   results: [
@@ -164,17 +165,68 @@ describe("web image source", () => {
     });
     const img = (bytes: number) => new Response(new Uint8Array(bytes), { headers: { "content-type": "image/jpeg" } });
     const f = fakeFetch([
-      ["https://img/ok", img(10)],
-      ["https://img/404", new Response("no", { status: 404 })],
-      ["https://img/html", new Response("<html>", { headers: { "content-type": "text/html" } })],
-      ["https://img/big", img(5 * 1024 * 1024 + 1)],
+      [`${UP}/ok`, img(10)],
+      [`${UP}/404`, new Response("no", { status: 404 })],
+      [`${UP}/html`, new Response("<html>", { headers: { "content-type": "text/html" } })],
+      [`${UP}/big`, img(5 * 1024 * 1024 + 1)],
     ]);
     const src = webImageSource({ fetch: f });
-    expect((await src.download(hit("https://img/ok"))).length).toBe(10);
-    await expect(src.download(hit("https://img/404"))).rejects.toThrow(AiError);
-    await expect(src.download(hit("https://img/html"))).rejects.toThrow(AiError);
-    await expect(src.download(hit("https://img/big"))).rejects.toThrow(AiError);
+    expect((await src.download(hit(`${UP}/ok`))).length).toBe(10);
+    await expect(src.download(hit(`${UP}/404`))).rejects.toThrow(AiError);
+    await expect(src.download(hit(`${UP}/html`))).rejects.toThrow(AiError);
+    await expect(src.download(hit(`${UP}/big`))).rejects.toThrow(AiError);
     expect(f.calls[0]!.headers.get("user-agent")).toBe(USER_AGENT);
+  });
+});
+
+describe("thumbnail download hardening", () => {
+  const hit = (thumbUrl: string) => ({
+    source: "openverse" as const,
+    title: "x",
+    thumbUrl,
+    sourceUrl: null,
+    license: "CC0 1.0",
+    author: null,
+    attribution: null,
+  });
+  const img = () => new Response(new Uint8Array(4), { headers: { "content-type": "image/jpeg" } });
+  const redirect = (to: string) => new Response(null, { status: 302, headers: { location: to } });
+
+  it("downloads only over https from the image hosts", async () => {
+    const f = fakeFetch([["", img()]]);
+    const src = webImageSource({ fetch: f });
+    await expect(src.download(hit("http://upload.wikimedia.org/a.jpg"))).rejects.toThrow(AiError);
+    await expect(src.download(hit("https://169.254.169.254/latest"))).rejects.toThrow(AiError);
+    await expect(src.download(hit("https://evil.example/a.jpg"))).rejects.toThrow(AiError);
+    expect(f.calls).toHaveLength(0);
+    expect((await src.download(hit("https://api.openverse.org/v1/images/a1/thumb/"))).length).toBe(4);
+  });
+
+  it("follows a redirect only to an image host", async () => {
+    const f = fakeFetch([
+      ["https://api.openverse.org/v1/images/ok/", redirect(`${UP}/a.jpg`)],
+      ["https://api.openverse.org/v1/images/bad/", redirect("https://intranet.local/x")],
+      [UP, img()],
+    ]);
+    const src = webImageSource({ fetch: f });
+    expect((await src.download(hit("https://api.openverse.org/v1/images/ok/thumb/"))).length).toBe(4);
+    await expect(src.download(hit("https://api.openverse.org/v1/images/bad/thumb/"))).rejects.toThrow(AiError);
+    expect(f.calls.map((c) => c.url)).not.toContain("https://intranet.local/x");
+  });
+
+  it("stops reading a body without content-length once it passes 5 MB", async () => {
+    let pulled = 0;
+    const chunk = new Uint8Array(1024 * 1024);
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled++;
+        if (pulled > 50) controller.close();
+        else controller.enqueue(chunk);
+      },
+    });
+    const f = fakeFetch([[UP, () => new Response(body, { headers: { "content-type": "image/jpeg" } })]]);
+    await expect(webImageSource({ fetch: f }).download(hit(`${UP}/huge.jpg`))).rejects.toThrow(AiError);
+    expect(pulled).toBeLessThan(10);
   });
 });
 

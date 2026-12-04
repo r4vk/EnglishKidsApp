@@ -132,3 +132,18 @@ describe("GET /api/credits", () => {
     expect(Credit.array().parse(await (await app.request("/api/credits")).json())).toHaveLength(1);
   });
 });
+
+it("a failing content load is not cached as public", async () => {
+  const { publicRoutes } = await import("../src/routes/public.js");
+  const { ContentCache } = await import("../src/content-cache.js");
+  const app = publicRoutes(
+    new ContentCache(async () => {
+      throw new Error("db down");
+    }),
+  );
+  for (const path of ["/api/content", "/api/credits"]) {
+    const res = await app.request(path);
+    expect(res.status).toBe(500);
+    expect(res.headers.get("cache-control")).toBeNull();
+  }
+});

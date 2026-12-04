@@ -5,9 +5,19 @@ import type { AdminApi } from "./api.js";
 const usd = (n: number) => n.toFixed(2).replace(".", ",");
 
 /** This month's AI spending, and a warning once the budget is spent (spec 7.5). */
-export function AiBanner({ api, showSpending = false }: { api: AdminApi; showSpending?: boolean }) {
+export function AiBanner({
+  api,
+  showSpending = false,
+  refreshKey = 0,
+}: {
+  api: AdminApi;
+  showSpending?: boolean;
+  /** Changing it reads the status again (after an action that may have queued AI work). */
+  refreshKey?: number;
+}) {
   const [status, setStatus] = useState<AiStatus | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey only triggers a new read
   useEffect(() => {
     let live = true;
     api.aiStatus().then(
@@ -17,7 +27,7 @@ export function AiBanner({ api, showSpending = false }: { api: AdminApi; showSpe
     return () => {
       live = false;
     };
-  }, [api]);
+  }, [api, refreshKey]);
 
   if (!status) return null;
   const spent = `wydano ${usd(status.spentUsd)} z ${usd(status.budgetUsd)} USD`;

@@ -121,6 +121,40 @@ describe("AI pipeline in the chapter page", () => {
     expect(within(await row("cat")).getByRole("button", { name: "Zatwierdź" })).toBeDisabled();
   });
 
+  test("the budget banner is read again after an AI action", async () => {
+    const api = fakeApi({ chapter: vi.fn(async () => detail([complete()])) });
+    render(<ChapterPage api={api} chapterId={1} onBack={() => {}} />);
+    const r = await row("cat");
+    await vi.waitFor(() => expect(api.aiStatus).toHaveBeenCalledTimes(1));
+    await userEvent.click(within(r).getByRole("button", { name: "Wygeneruj obrazek AI" }));
+    await vi.waitFor(() => expect(api.aiStatus).toHaveBeenCalledTimes(2));
+  });
+
+  test("a poll reply that started before an action does not overwrite the newer state", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const processing = word({ status: "processing", jobs: [{ type: "find_images", status: "queued", error: null }] });
+    let answerPoll: (d: ReturnType<typeof detail>) => void = () => {};
+    const chapter = vi
+      .fn()
+      .mockResolvedValueOnce(detail([processing]))
+      .mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            answerPoll = r;
+          }),
+      )
+      .mockResolvedValue(detail([complete()]));
+    const api = fakeApi({ chapter });
+    render(<ChapterPage api={api} chapterId={1} onBack={() => {}} />);
+    const r = await row("cat");
+    await act(() => vi.advanceTimersByTimeAsync(3000)); // the poll is now waiting for the server
+    expect(chapter).toHaveBeenCalledTimes(2);
+    await userEvent.click(within(r).getByRole("button", { name: "Wygeneruj obrazek AI" }));
+    expect(within(await row("cat")).getByText("do zatwierdzenia")).toBeInTheDocument();
+    await act(async () => answerPoll(detail([processing])));
+    expect(within(await row("cat")).getByText("do zatwierdzenia")).toBeInTheDocument();
+  });
+
   test("the budget banner appears when the budget is exhausted", async () => {
     const api = fakeApi({ aiStatus: vi.fn(async () => ai({ spentUsd: 5.0012, exhausted: true })) });
     render(<ChapterPage api={api} chapterId={1} onBack={() => {}} />);

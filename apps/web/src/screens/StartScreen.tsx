@@ -1,4 +1,4 @@
-import type { ContentBundle } from "@ek/shared";
+import type { ContentBundle } from "@ek/shared/public";
 import { Icon } from "../ui/icons.js";
 
 export function StartScreen({

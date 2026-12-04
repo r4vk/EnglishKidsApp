@@ -1,4 +1,4 @@
-import { mkdtemp, readdir } from "node:fs/promises";
+import { mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ContentBundle, Credit } from "@ek/shared";
@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { Db } from "../src/db/client.js";
-import { assets, words } from "../src/db/schema.js";
-import { seed } from "../src/seed/seed.js";
+import { assets, chapters, words } from "../src/db/schema.js";
+import { seed, seedAllowed } from "../src/seed/seed.js";
 import { useTestDb } from "./helpers/db.js";
 
 describe("seed", () => {
@@ -28,6 +28,19 @@ describe("seed", () => {
     const list = ContentBundle.parse(await (await app.request("/api/content")).json()).chapters;
     expect(list.map((c) => c.title)).toEqual(["Animals", "Fruit"]);
     expect(list.map((c) => c.words.length)).toEqual([4, 3]);
+  });
+
+  it("leaves no half chapter when storing a file fails", async () => {
+    const notADir = join(tmpMedia, "file");
+    await writeFile(notADir, "x");
+    await expect(seed(db, notADir)).rejects.toThrow();
+    expect(await db.select().from(chapters)).toEqual([]);
+  });
+
+  it("refuses to run against prod unless asked", () => {
+    expect(seedAllowed("prod", [])).toBe(false);
+    expect(seedAllowed("prod", ["--allow-prod"])).toBe(true);
+    expect(seedAllowed("dev", [])).toBe(true);
   });
 
   it("is idempotent", async () => {

@@ -1,4 +1,4 @@
-import type { ContentBundle, PublicWord } from "@ek/shared";
+import type { ContentBundle, PublicWord } from "@ek/shared/public";
 import type { ExerciseKind } from "./kinds.js";
 import { type Rng, shuffle } from "./random.js";
 

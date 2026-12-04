@@ -133,6 +133,16 @@ describe("find_images", () => {
     expect((await candidateRows(w.id)).map((r) => r.score)).toEqual([9]);
   });
 
+  it("a new search keeps the AI-generated candidates", async () => {
+    const w = await wordWith();
+    await run(fakes(["s7"]), "find_images", w.id);
+    await run(fakes([]), "generate_image", w.id);
+    await run(fakes(["s9"]), "find_images", w.id);
+    const rows = await candidateRows(w.id);
+    expect(rows.map((r) => r.reason)).toEqual(["Wygenerowany przez AI", "Wygenerowany przez AI", "ocena s9"]);
+    expect(new Set(rows.map((r) => r.rank)).size).toBe(3);
+  });
+
   it("find_images skips a hit whose download fails", async () => {
     const w = await wordWith();
     await run(fakes(["broken", "s8"]), "find_images", w.id);

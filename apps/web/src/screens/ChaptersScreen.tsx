@@ -1,4 +1,4 @@
-import type { ContentBundle } from "@ek/shared";
+import type { ContentBundle } from "@ek/shared/public";
 import { chapterStars, type Progress } from "../progress.js";
 import { Frame } from "../ui/Frame.js";
 

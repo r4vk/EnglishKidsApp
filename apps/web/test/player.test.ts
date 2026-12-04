@@ -131,3 +131,11 @@ test("play does not resume a running context", async () => {
   await vi.waitFor(() => expect(sources[0]?.start).toHaveBeenCalled());
   expect(ctx.resume).not.toHaveBeenCalled();
 });
+
+test("play never rejects: a sound that cannot load is skipped", async () => {
+  const { asCtx } = fakeCtx();
+  const player = createPlayer({ ctx: asCtx, fetch: vi.fn(async () => new Response("", { status: 404 })) });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  await expect(player.play("/media/missing.mp3")).resolves.toBeUndefined();
+  warn.mockRestore();
+});

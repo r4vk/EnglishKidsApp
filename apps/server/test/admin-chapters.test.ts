@@ -1,6 +1,8 @@
 import { AdminChapterDetail, AdminChapterSummary, ContentBundle } from "@ek/shared";
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../src/db/client.js";
+import { chapters } from "../src/db/schema.js";
 import { adminApp } from "./helpers/admin.js";
 import { useTestDb } from "./helpers/db.js";
 import { makeChapter } from "./helpers/fixtures.js";
@@ -35,6 +37,32 @@ describe("admin chapters", () => {
     ]);
     expect(list[1]?.coverImageUrl).toMatch(/^\/media\//);
     expect(list[0]?.coverImageUrl).toBeNull();
+  });
+
+  it("orders a new chapter by its number, also after renumbering", async () => {
+    const { body } = await t.json("POST", "/chapters", { number: 4, title: "Animals" });
+    const id = (body as { id: number }).id;
+    const sortOf = async () =>
+      (await db.select({ s: chapters.sortOrder }).from(chapters).where(eq(chapters.id, id)))[0]?.s;
+    expect(await sortOf()).toBe(4);
+    await t.json("PATCH", `/chapters/${id}`, { number: 7 });
+    expect(await sortOf()).toBe(7);
+  });
+
+  it("shows the same cover as children see", async () => {
+    const ch = await makeChapter(db, {
+      number: 1,
+      status: "published",
+      words: [{ text: "hidden", approved: false }, { text: "b" }, { text: "c" }],
+    });
+    const adminCover = async () =>
+      AdminChapterSummary.array().parse((await t.json("GET", "/chapters")).body)[0]?.coverImageUrl;
+    const childCover = async () => (await content()).chapters[0]?.coverImageUrl;
+    expect(await adminCover()).toBe(await childCover());
+    // a chosen cover that is no longer visible: children get the first visible word, so does the badge
+    await db.update(chapters).set({ coverWordId: ch.words[0]!.id }).where(eq(chapters.id, ch.id));
+    t.content.invalidate();
+    expect(await adminCover()).toBe(await childCover());
   });
 
   it("creates a chapter as a draft", async () => {

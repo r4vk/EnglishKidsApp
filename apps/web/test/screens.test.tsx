@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../src/App.js";
@@ -120,4 +120,47 @@ test("opening a small chapter also prefetches distractors from other chapters", 
   await user.click(await screen.findByRole("button", { name: "Rozdział 2" }));
   await vi.waitFor(() => expect(player.load).toHaveBeenCalledWith("/media/1.mp3"));
   expect(player.load).toHaveBeenCalledWith("/media/6.mp3");
+});
+
+test("the second tap of a double tap does not carry over to the next screen", async () => {
+  const { user } = setup();
+  await user.click(await screen.findByRole("button", { name: "Start" }));
+  await user.click(await screen.findByRole("button", { name: "Rozdział 1" }));
+  const cards = await screen.findAllByTestId("exercise-card");
+  // a double tap's second click (detail 2) lands on the card that took the chapter card's place
+  fireEvent.click(cards[0] as HTMLElement, { detail: 2 });
+  expect(screen.queryByTestId("exercise")).not.toBeInTheDocument();
+  expect(screen.getAllByTestId("exercise-card")).toHaveLength(9);
+  // an ordinary tap still works
+  fireEvent.click(cards[0] as HTMLElement, { detail: 1 });
+  expect(await screen.findByTestId("exercise")).toBeInTheDocument();
+});
+
+test("a double tap reported as two single taps (iOS) is caught by its position", async () => {
+  const { user } = setup();
+  await user.click(await screen.findByRole("button", { name: "Start" }));
+  const card = await screen.findByRole("button", { name: "Rozdział 1" });
+  fireEvent.click(card, { detail: 1, clientX: 120, clientY: 200 });
+  const tiles = await screen.findAllByTestId("exercise-card");
+  // the second tap of the double tap: same spot, detail 1, right after the screen changed
+  fireEvent.click(tiles[0] as HTMLElement, { detail: 1, clientX: 122, clientY: 198 });
+  expect(screen.queryByTestId("exercise")).not.toBeInTheDocument();
+  // a tap somewhere else is a new, deliberate tap
+  fireEvent.click(tiles[1] as HTMLElement, { detail: 1, clientX: 400, clientY: 500 });
+  expect(await screen.findByTestId("exercise")).toBeInTheDocument();
+});
+
+test("the app keeps one browser history entry however deep the child goes", async () => {
+  const before = window.history.length;
+  const { user } = setup();
+  await user.click(await screen.findByRole("button", { name: "Start" }));
+  await user.click(await screen.findByRole("button", { name: "Rozdział 1" }));
+  await user.click((await screen.findAllByTestId("exercise-card"))[1] as HTMLElement);
+  await screen.findByTestId("exercise");
+  expect(window.history.length).toBe(before + 1);
+  await user.click(screen.getByRole("button", { name: "Wstecz" }));
+  expect(await screen.findAllByTestId("exercise-card")).toHaveLength(9);
+  await user.click(screen.getByRole("button", { name: "Wstecz" }));
+  expect(await screen.findByRole("button", { name: "Rozdział 1" })).toBeInTheDocument();
+  expect(window.history.length).toBe(before + 1);
 });

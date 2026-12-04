@@ -1,4 +1,4 @@
-import { ContentBundle, type PublicWord } from "@ek/shared";
+import { ContentBundle, type PublicWord } from "@ek/shared/public";
 import { useCallback, useEffect, useState } from "react";
 import type { Player } from "./audio/player.js";
 

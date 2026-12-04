@@ -49,7 +49,11 @@ export function spaRoutes(webDir: string): Hono {
       if (path.startsWith("/assets/")) return sendFile(c, path, "public, max-age=31536000, immutable");
       // The browser must always see the newest service worker, or a broken one could stick around.
       if (path === "/sw.js") return sendFile(c, path, "no-cache");
-      return sendFile(c, path, "public, max-age=3600");
+      const res = await sendFile(c, path, "public, max-age=3600");
+      // A client route may contain a dot (e.g. a word "v1.2"); a page request then still gets the app.
+      const wantsPage = (c.req.header("accept") ?? "").includes("text/html");
+      if (res.status === 404 && wantsPage) return sendFile(c, "/index.html", "no-cache");
+      return res;
     }
     return sendFile(c, "/index.html", "no-cache");
   });

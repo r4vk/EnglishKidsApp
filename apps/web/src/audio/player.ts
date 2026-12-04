@@ -6,7 +6,7 @@ export type Player = {
   /** Call inside a user gesture (the Start button): wakes the audio context, also on iOS. */
   unlock(): Promise<void>;
   load(url: string): Promise<void>;
-  /** Resolves when the sound ends or is interrupted by another `play` / `stop`. */
+  /** Resolves when the sound ends, is interrupted by another `play` / `stop`, or cannot be loaded. Never rejects. */
   play(url: string): Promise<void>;
   stop(): void;
   context: AudioContext;
@@ -63,7 +63,13 @@ export function createPlayer({ ctx, fetch, nav }: Deps): Player {
     async play(url) {
       stop();
       const mine = generation;
-      await load(url);
+      try {
+        await load(url);
+      } catch (e) {
+        // A missing or broken sound must not stop the exercise; the child just does not hear it.
+        console.warn("audio:", e);
+        return;
+      }
       if (mine !== generation) return;
       // Not only "suspended": iOS reports "interrupted" after a call or Siri, and play is the next user gesture.
       if (ctx.state !== "running") void ctx.resume().catch(() => {});

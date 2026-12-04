@@ -1,10 +1,12 @@
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AdminChapterDetail, AdminWord, Credit } from "@ek/shared";
+import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../src/db/client.js";
+import { words } from "../src/db/schema.js";
 import { adminApp } from "./helpers/admin.js";
 import { useTestDb } from "./helpers/db.js";
 import { makeChapter } from "./helpers/fixtures.js";
@@ -43,6 +45,24 @@ const pendingWord = async () => {
 };
 
 describe("admin uploads", () => {
+  it("keeps the approval when the file cannot be stored", async () => {
+    const ch = await makeChapter(db, { number: 1, words: [{ text: "apple" }] });
+    const id = ch.words[0]!.id;
+    const notADir = join(mediaDir, "file");
+    await writeFile(notADir, "x");
+    const broken = adminApp(db, { mediaDir: notADir });
+    const form = new FormData();
+    form.append("file", blob(await seedFile("apple.svg"), "image/svg+xml"), "apple.svg");
+    const res = await broken.app.request(`/api/admin/words/${id}/image`, {
+      method: "POST",
+      headers: { Origin: "http://localhost" },
+      body: form,
+    });
+    expect(res.status).toBe(500);
+    const [row] = await db.select({ status: words.status }).from(words).where(eq(words.id, id));
+    expect(row?.status).toBe("approved");
+  });
+
   it("stores an uploaded picture as webp", async () => {
     const id = await pendingWord();
     const res = await upload(`/words/${id}/image`, blob(await seedFile("apple.svg"), "image/svg+xml"), "apple.svg");

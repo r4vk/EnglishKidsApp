@@ -1,4 +1,4 @@
-import type { PublicWord } from "@ek/shared";
+import type { PublicWord } from "@ek/shared/public";
 import { useEffect, useRef, useState } from "react";
 import { usePlayer } from "../audio/AudioProvider.js";
 import { buildYesNo } from "../engine/questions.js";

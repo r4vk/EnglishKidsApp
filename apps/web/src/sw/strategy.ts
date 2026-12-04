@@ -1,4 +1,4 @@
-import type { ContentBundle } from "@ek/shared";
+import type { ContentBundle } from "@ek/shared/public";
 import { isAdminPath } from "../admin/paths.js";
 
 export type Route = "shell-asset" | "content" | "media" | "navigation" | "passthrough";

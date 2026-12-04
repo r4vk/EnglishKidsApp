@@ -6,11 +6,14 @@ import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.js";
 import { isAdminPath } from "./admin/paths.js";
+import { reloadOnStaleChunk, sessionStore } from "./stale-chunk.js";
 import { registerServiceWorker } from "./sw/register.js";
 
 // The admin panel is a separate chunk: children never download it, and it never registers the service worker.
 const AdminApp = lazy(() => import("./admin/AdminApp.js"));
 const admin = isAdminPath(window.location.pathname);
+
+reloadOnStaleChunk(window, sessionStore(window));
 
 const root = document.getElementById("root");
 if (root) {

@@ -30,7 +30,12 @@ export function chapterRoutes({ db, content }: AdminDeps): Hono<AdminEnv> {
     .get("/chapters", async (c) => c.json(await adminChapterList(db)))
     .post("/chapters", async (c) => {
       const body = await jsonBody(c, ChapterCreate);
-      const [row] = await withNumberCheck(() => db.insert(chapters).values(body).returning({ id: chapters.id }));
+      const [row] = await withNumberCheck(() =>
+        db
+          .insert(chapters)
+          .values({ ...body, sortOrder: body.number })
+          .returning({ id: chapters.id }),
+      );
       changed();
       return c.json(await summaryOr404((row as { id: number }).id), 201);
     })
@@ -51,7 +56,9 @@ export function chapterRoutes({ db, content }: AdminDeps): Hono<AdminEnv> {
         if (!own) throw new HttpError(400, "cover_not_in_chapter");
       }
       if (Object.keys(body).length > 0) {
-        await withNumberCheck(() => db.update(chapters).set(body).where(eq(chapters.id, id)));
+        // Chapters are listed by number; sortOrder follows it (the seed does the same).
+        const set = body.number === undefined ? body : { ...body, sortOrder: body.number };
+        await withNumberCheck(() => db.update(chapters).set(set).where(eq(chapters.id, id)));
         changed();
       }
       return c.json(await summaryOr404(id));

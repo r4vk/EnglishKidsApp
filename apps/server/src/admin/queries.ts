@@ -66,8 +66,11 @@ function toAdminWord(r: WordRow, cands: AdminWord["candidates"] = [], jobs: Admi
 type ChapterRow = typeof chapters.$inferSelect;
 
 function summarize(ch: ChapterRow, rows: WordRow[]): AdminChapterSummary {
+  // The same rule as the children's cover (visibility.ts): the chosen word if visible, else the first visible one.
+  // Only a chapter with nothing visible yet falls back to any word with a picture.
+  const visible = rows.filter((r) => r.imageFile !== null && isVisible(r.word));
   const withImage = rows.filter((r) => r.imageFile !== null);
-  const cover = withImage.find((r) => r.word.id === ch.coverWordId) ?? withImage[0];
+  const cover = visible.length > 0 ? (visible.find((r) => r.word.id === ch.coverWordId) ?? visible[0]) : withImage[0];
   return {
     id: ch.id,
     number: ch.number,

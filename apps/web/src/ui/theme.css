@@ -46,6 +46,8 @@ body {
 img {
   display: block;
   -webkit-user-drag: none;
+  /* iOS: a long press on a picture must not open the save/share menu. */
+  -webkit-touch-callout: none;
 }
 button {
   font: inherit;

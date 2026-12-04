@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BACKOFF_MS,
   claimNext,
@@ -12,10 +12,10 @@ import {
   requeueStale,
   wordJobs,
 } from "../src/ai/queue.js";
-import type { Db } from "../src/db/client.js";
+import { createDb, type Db } from "../src/db/client.js";
 import { jobs, words } from "../src/db/schema.js";
-import { useTestDb } from "./helpers/db.js";
-import { makeChapter } from "./helpers/fixtures.js";
+import { TEST_URL, useTestDb } from "./helpers/db.js";
+import { makeAsset, makeChapter } from "./helpers/fixtures.js";
 
 let db: Db;
 let close: () => Promise<void>;
@@ -32,6 +32,8 @@ beforeEach(async () => {
 });
 afterAll(async () => close?.());
 
+/** run_after comes from the database clock, which may run a little ahead of this process's clock. */
+const soon = () => new Date(Date.now() + 1000);
 const jobRow = async (id: number) => (await db.select().from(jobs).where(eq(jobs.id, id)))[0]!;
 
 describe("job queue", () => {
@@ -60,13 +62,13 @@ describe("job queue", () => {
 
   it("two concurrent claims never return the same job", async () => {
     await enqueue(db, "find_images", wordId);
-    const [a, b] = await Promise.all([claimNext(db), claimNext(db)]);
+    const [a, b] = await Promise.all([claimNext(db, soon()), claimNext(db, soon())]);
     expect([a, b].filter((j) => j !== null)).toHaveLength(1);
   });
 
   it("failJob retries with backoff, then fails after 3 attempts", async () => {
     const id = await enqueue(db, "find_images", wordId);
-    let now = new Date();
+    let now = soon();
     await claimNext(db, now);
     expect(await failJob(db, id, "boom", 0, now)).toBe("retry");
     expect((await jobRow(id)).runAfter.getTime()).toBe(now.getTime() + BACKOFF_MS[0]!);
@@ -85,9 +87,9 @@ describe("job queue", () => {
 
   it("failJob and completeJob add up the cost", async () => {
     const id = await enqueue(db, "find_images", wordId);
-    await claimNext(db);
+    await claimNext(db, soon());
     await failJob(db, id, "boom", 0.01, new Date(0));
-    await claimNext(db);
+    await claimNext(db, soon());
     await completeJob(db, id, 0.0205);
     const row = await jobRow(id);
     expect(row.status).toBe("done");
@@ -97,8 +99,8 @@ describe("job queue", () => {
   it("requeueStale puts a hung job back and fails one that used all attempts", async () => {
     const hung = await enqueue(db, "find_images", wordId);
     const spent = await enqueue(db, "generate_audio", wordId);
-    await claimNext(db);
-    await claimNext(db);
+    await claimNext(db, soon());
+    await claimNext(db, soon());
     await db.update(jobs).set({ attempts: 3 }).where(eq(jobs.id, spent));
     const old = new Date(Date.now() - 3_600_000);
     await db.execute(sql`UPDATE jobs SET updated_at = ${old.toISOString()}::timestamptz`);
@@ -107,6 +109,47 @@ describe("job queue", () => {
     const failed = await jobRow(spent);
     expect(failed.status).toBe("failed");
     expect(failed.error).toBe("Zadanie przerwane (restart workera).");
+  });
+
+  it("requeueStale failing a job refreshes the word's status", async () => {
+    const spent = await enqueue(db, "generate_audio", wordId);
+    await claimNext(db, soon());
+    await db.update(jobs).set({ attempts: 3 }).where(eq(jobs.id, spent));
+    await db.update(words).set({ status: "processing" }).where(eq(words.id, wordId));
+    await db.execute(sql`UPDATE jobs SET updated_at = now() - interval '1 hour'`);
+    await requeueStale(db, new Date(Date.now() - 60_000));
+    const [w] = await db.select({ status: words.status }).from(words).where(eq(words.id, wordId));
+    expect(w?.status).toBe("failed");
+  });
+
+  it("refreshWordStatus never undoes an approval that lands while it computes", async () => {
+    await db
+      .update(words)
+      .set({ imageAssetId: (await makeAsset(db, "image")).id, audioAssetId: (await makeAsset(db, "audio")).id })
+      .where(eq(words.id, wordId));
+    await db.update(words).set({ status: "processing" }).where(eq(words.id, wordId));
+    // The admin's approval holds the row lock while the worker reads "processing" and tries to write.
+    const admin = createDb(TEST_URL, { max: 1 });
+    const watcher = createDb(TEST_URL, { max: 1 });
+    try {
+      let refresh: Promise<void> = Promise.resolve();
+      await admin.db.transaction(async (tx) => {
+        await tx.update(words).set({ status: "approved" }).where(eq(words.id, wordId));
+        refresh = refreshWordStatus(db, wordId);
+        await vi.waitFor(async () => {
+          const blocked = await watcher.db.execute(
+            sql`SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE 'update "words"%'`,
+          );
+          expect(blocked.length).toBe(1);
+        });
+      });
+      await refresh;
+    } finally {
+      await admin.close();
+      await watcher.close();
+    }
+    const [w] = await db.select({ status: words.status }).from(words).where(eq(words.id, wordId));
+    expect(w?.status).toBe("approved");
   });
 
   it("monthSpentUsd counts only this UTC month", async () => {

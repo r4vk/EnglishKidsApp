@@ -1,12 +1,18 @@
 # syntax=docker/dockerfile:1
 # EnglishKidsApp — jeden obraz: API + worker (M4) + zbudowana SPA. Multi-arch (amd64, arm64).
 
-FROM node:26-alpine AS base
+# Kompilacja (tsc + vite) daje JS niezależny od architektury, więc biegnie natywnie na platformie
+# budującej, bez emulacji QEMU. Zależności produkcyjne (sharp jest natywny) instalujemy na docelowej.
+FROM --platform=$BUILDPLATFORM node:26-alpine AS build-base
 # node:26 nie zawiera corepacka — pnpm instalujemy wprost, w wersji z package.json.
 RUN npm install -g pnpm@12.26.0 && npm cache clean --force
 WORKDIR /app
 
-FROM base AS build
+FROM node:26-alpine AS base
+RUN npm install -g pnpm@12.26.0 && npm cache clean --force
+WORKDIR /app
+
+FROM build-base AS build
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/server/package.json apps/server/
@@ -43,5 +49,5 @@ RUN mkdir -p /data/media && chown -R node:node /data
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
-  CMD wget -qO- http://127.0.0.1:3000/healthz >/dev/null || exit 1
+  CMD wget -qO- "http://127.0.0.1:${EK_PORT}/healthz" >/dev/null || exit 1
 CMD ["node", "apps/server/dist/main.js"]

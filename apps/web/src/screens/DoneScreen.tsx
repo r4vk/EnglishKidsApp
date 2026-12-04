@@ -4,11 +4,17 @@ import { PROMPTS } from "../audio/prompts.js";
 import { sfx } from "../audio/sfx.js";
 import { Icon } from "../ui/icons.js";
 
-/** Reward: "Brawo!", a star sticker pops onto the page, then again / back to the exercise menu. */
+/** How long the fanfare plays before "Brawo!" starts. */
+export const FANFARE_MS = 700;
+
+/** Reward: a fanfare, then "Brawo!", a star sticker pops onto the page, then again / back to the exercise menu. */
 export function DoneScreen({ onAgain, onHome }: { onAgain: () => void; onHome: () => void }) {
   const player = usePlayer();
   useEffect(() => {
-    void player.play(PROMPTS.bravo).then(() => sfx(player.context, "fanfare"));
+    sfx(player.context, "fanfare");
+    // Cleared on leaving, so Brawo never plays over the next screen.
+    const timer = window.setTimeout(() => void player.play(PROMPTS.bravo), FANFARE_MS);
+    return () => clearTimeout(timer);
   }, [player]);
 
   return (
