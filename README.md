@@ -63,8 +63,10 @@ pnpm --filter @ek/web exec playwright install chromium webkit
 pnpm --filter @ek/web e2e
 ```
 
-Polskie polecenia głosowe są w `apps/web/src/assets/prompts/`; generuje je `apps/web/scripts/make-prompts.sh`
-głosem OpenAI (wymaga `OPENAI_API_KEY`, curl i Dockera).
+Polskie polecenia głosowe są w `apps/web/src/assets/prompts/`, nagrane `apps/web/scripts/make-prompts.mjs`
+(OpenAI `gpt-4o-mini-tts`, głos coral). Wymowę słówek przykładowego rozdziału (`apps/server/seed-assets/`) nagrywa
+`apps/server/scripts/make-seed-audio.mjs` tak samo jak worker. Oba skrypty czytają klucz z pliku
+(`OPENAI_API_KEY_FILE`, domyślnie sekret Dockera), więc uruchamia się je w kontenerze workera.
 
 ### Panel admina
 

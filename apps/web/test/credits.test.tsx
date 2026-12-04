@@ -12,7 +12,7 @@ test("credits say how the voices and some pictures were made", async () => {
   render(<CreditsScreen onBack={() => {}} />);
   expect(
     await screen.findByText(
-      "Wymowa słówek i polskie polecenia są generowane syntetycznie (model AI OpenAI lub syntezator espeak-ng). To nie są nagrania prawdziwych osób. Część ilustracji wygenerowano modelem AI (OpenAI).",
+      "Wymowa słówek i polskie polecenia są generowane syntetycznie modelem AI (OpenAI). To nie są nagrania prawdziwych osób. Część ilustracji wygenerowano modelem AI (OpenAI).",
     ),
   ).toBeInTheDocument();
 });
