@@ -2,6 +2,7 @@ import { Credit } from "@ek/shared/public";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { Icon } from "../ui/icons.js";
+import { OPENMOJI_CREDIT } from "./start-stickers.js";
 
 /** For adults: who made the pictures and how the voices were made (spec 4). */
 export function CreditsScreen({ onBack }: { onBack: () => void }) {
@@ -57,6 +58,13 @@ export function CreditsScreen({ onBack }: { onBack: () => void }) {
             ))}
           </ul>
         )}
+        <p>
+          Naklejki na ekranie startowym i obrazki przykładowego rozdziału:{" "}
+          <a href={OPENMOJI_CREDIT.url} target="_blank" rel="noreferrer">
+            {OPENMOJI_CREDIT.name}
+          </a>
+          , licencja {OPENMOJI_CREDIT.license}.
+        </p>
         <h2>Głosy</h2>
         <p>
           Wymowa słówek i polskie polecenia są generowane syntetycznie (model AI OpenAI lub syntezator espeak-ng). To

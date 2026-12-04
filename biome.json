@@ -7,7 +7,15 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/dist", "!**/drizzle", "!**/seed-assets", "!**/*.md", "!docs/superpowers/mockups"]
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/drizzle",
+      "!**/seed-assets",
+      "!apps/web/src/assets/stickers",
+      "!**/*.md",
+      "!docs/superpowers/mockups"
+    ]
   },
   "formatter": {
     "enabled": true,

@@ -208,12 +208,31 @@ button:focus-visible {
   align-items: center;
   gap: clamp(20px, 5vw, 48px);
 }
-.deco {
-  padding: 8px;
+/* Two columns of stickers either side of the button: covers of the chapters, or built-in pictures. */
+.start-stickers {
+  display: grid;
+  gap: clamp(10px, 2.5vmin, 22px);
+  justify-items: center;
 }
-.deco img {
-  width: clamp(60px, 12vmin, 96px);
-  height: auto;
+.start-sticker {
+  padding: 6px;
+}
+.start-sticker img {
+  display: block;
+  width: clamp(54px, 11vmin, 92px);
+  height: clamp(54px, 11vmin, 92px);
+  object-fit: contain;
+}
+.start-stickers:last-of-type .start-sticker:nth-child(2) {
+  margin-right: clamp(-28px, -3vmin, -10px);
+}
+.start-stickers:first-of-type .start-sticker:nth-child(2) {
+  margin-left: clamp(-28px, -3vmin, -10px);
+}
+@media (max-width: 600px) {
+  .start-sticker:nth-child(n + 2) {
+    display: none;
+  }
 }
 .start-btn {
   width: clamp(150px, 30vmin, 230px);
@@ -232,6 +251,25 @@ button:focus-visible {
   right: 10px;
   bottom: 10px;
   opacity: 0.55;
+}
+/* A quiet signature at the bottom, between the corner buttons. */
+.start-footer {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  translate: -50% 0;
+  font-size: 13px;
+  white-space: nowrap;
+  opacity: 0.45;
+}
+.start-footer a {
+  color: inherit;
+  text-decoration: none;
+}
+@media (max-width: 600px) {
+  .start-footer {
+    bottom: 64px;
+  }
 }
 /* For adults: as quiet as the info button, in the opposite corner (clear of the notebook margin line). */
 .corner-admin {
@@ -581,6 +619,9 @@ button:focus-visible {
   }
   .bravo {
     animation: pop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+  }
+  .start-sticker {
+    animation: pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards;
   }
 }
 

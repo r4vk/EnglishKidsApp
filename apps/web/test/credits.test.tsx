@@ -16,3 +16,14 @@ test("credits say how the voices and some pictures were made", async () => {
     ),
   ).toBeInTheDocument();
 });
+
+test("credits always include OpenMoji", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("[]", { headers: { "content-type": "application/json" } })),
+  );
+  render(<CreditsScreen onBack={() => {}} />);
+  const openmoji = await screen.findByRole("link", { name: "OpenMoji" });
+  expect(openmoji).toHaveAttribute("href", "https://openmoji.org");
+  expect(openmoji.closest("p")).toHaveTextContent("CC BY-SA 4.0");
+});
