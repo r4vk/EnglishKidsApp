@@ -1,0 +1,83 @@
+/**
+ * One shared Web Audio player. Sounds are fetched and decoded ahead of time (spec 6.5), so playback
+ * starts instantly and works offline once the files are cached. Only one sound plays at a time.
+ */
+export type Player = {
+  /** Call inside a user gesture (the Start button): wakes the audio context, also on iOS. */
+  unlock(): Promise<void>;
+  load(url: string): Promise<void>;
+  /** Resolves when the sound ends or is interrupted by another `play` / `stop`. */
+  play(url: string): Promise<void>;
+  stop(): void;
+  context: AudioContext;
+};
+
+type Deps = { ctx: AudioContext; fetch: typeof fetch; nav?: Navigator };
+
+export function createPlayer({ ctx, fetch, nav }: Deps): Player {
+  const buffers = new Map<string, AudioBuffer>();
+  const loading = new Map<string, Promise<void>>();
+  let current: { src: AudioBufferSourceNode; done: () => void } | null = null;
+  let generation = 0;
+
+  const load = (url: string): Promise<void> => {
+    if (buffers.has(url)) return Promise.resolve();
+    const pending = loading.get(url);
+    if (pending) return pending;
+    const p = (async () => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`audio ${res.status}: ${url}`);
+      buffers.set(url, await ctx.decodeAudioData(await res.arrayBuffer()));
+    })().finally(() => loading.delete(url));
+    loading.set(url, p);
+    return p;
+  };
+
+  const stop = () => {
+    generation++;
+    const c = current;
+    current = null;
+    if (!c) return;
+    try {
+      c.src.stop();
+    } catch {
+      // already stopped
+    }
+    c.done();
+  };
+
+  return {
+    context: ctx,
+    load,
+    stop,
+    async unlock() {
+      // iOS mutes Web Audio when the ring switch is on silent unless the session is "playback".
+      const session = (nav as { audioSession?: { type: string } } | undefined)?.audioSession;
+      if (session) session.type = "playback";
+      await ctx.resume();
+      const silent = ctx.createBufferSource();
+      silent.buffer = ctx.createBuffer(1, 1, 22050);
+      silent.connect(ctx.destination);
+      silent.start();
+    },
+    async play(url) {
+      stop();
+      const mine = generation;
+      await load(url);
+      if (mine !== generation) return;
+      if (ctx.state === "suspended") void ctx.resume();
+      const src = ctx.createBufferSource();
+      src.buffer = buffers.get(url) ?? null;
+      src.connect(ctx.destination);
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          if (current?.src === src) current = null;
+          resolve();
+        };
+        current = { src, done };
+        src.onended = done;
+        src.start();
+      });
+    },
+  };
+}
