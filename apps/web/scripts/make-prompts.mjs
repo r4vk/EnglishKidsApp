@@ -1,7 +1,7 @@
 // Records the child app's Polish voice prompts with OpenAI (gpt-4o-mini-tts, voice coral) as MP3 files.
 // Run by the owner where the key lives (e.g. inside the worker container); the files are then committed to
 // src/assets/prompts/. No dependencies. The key is read from a file and only ever sent in a request header.
-//   node make-prompts.mjs <output dir>
+//   node make-prompts.mjs <output dir> [prompt id ...]   (no ids: all of them)
 // Env: OPENAI_API_KEY_FILE (default /run/secrets/openai_api_key), EK_PROMPTS_TTS_MODEL, EK_PROMPTS_TTS_VOICE.
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -19,8 +19,8 @@ const instructions = "Mów po polsku, ciepło, wyraźnie i spokojnie, jak nauczy
 
 /** File name (without .mp3) → what the child hears. Keep in step with src/audio/prompts.ts. */
 const PROMPTS = {
-  "pick-chapter": "Wybierz rozdział.",
-  "pick-exercise": "Wybierz ćwiczenie.",
+  "pick-chapter": "Wybierz jeden rozdział albo kilka. Potem dotknij strzałki.",
+  "pick-exercise": "Wybierz ćwiczenia. Potem dotknij strzałki.",
   "yes-no": "Posłuchaj. Czy to słowo pasuje do obrazka?",
   "snd-img": "Posłuchaj i dotknij obrazka.",
   "snd-txt": "Posłuchaj i dotknij napisu.",
@@ -36,7 +36,9 @@ const PROMPTS = {
 const isMp3 = (b) =>
   b.length > 1000 && ((b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0));
 
+const only = process.argv.slice(3);
 for (const [id, input] of Object.entries(PROMPTS)) {
+  if (only.length > 0 && !only.includes(id)) continue;
   const res = await fetch("https://api.openai.com/v1/audio/speech", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
