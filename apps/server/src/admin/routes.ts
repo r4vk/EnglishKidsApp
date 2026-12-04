@@ -3,6 +3,7 @@ import type { JWTVerifyGetKey } from "jose";
 import type { Config } from "../config.js";
 import type { ContentCache } from "../content-cache.js";
 import type { Db } from "../db/client.js";
+import { aiRoutes } from "./ai.js";
 import { type AdminEnv, accessAuth, sameOriginWrites } from "./auth.js";
 import { chapterRoutes } from "./chapters.js";
 import { errorResponse } from "./http.js";
@@ -27,6 +28,7 @@ export function adminRoutes(deps: AdminDeps): Hono<AdminEnv> {
   app.route("/", chapterRoutes(deps));
   app.route("/", wordRoutes(deps));
   app.route("/", uploadRoutes(deps));
+  app.route("/", aiRoutes(deps));
   app.onError(errorResponse);
   return app;
 }

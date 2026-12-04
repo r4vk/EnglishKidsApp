@@ -100,13 +100,28 @@ export async function monthSpentUsd(db: Db, now: Date = new Date()): Promise<num
   return Number(row?.total ?? 0);
 }
 
-/** For each job type, the word's latest job, unless it finished. */
+/** For each word and job type, the latest job, unless it finished. */
+export async function jobsForWords(db: Db, wordIds: number[]): Promise<Map<number, AdminJob[]>> {
+  const byWord = new Map<number, AdminJob[]>();
+  if (wordIds.length === 0) return byWord;
+  const rows = await db.execute<{ word_id: number; type: JobType; status: string; error: string | null }>(sql`
+    SELECT DISTINCT ON (word_id, type) word_id, type, status, error FROM jobs
+    WHERE word_id IN (${sql.join(
+      wordIds.map((id) => sql`${id}`),
+      sql`, `,
+    )})
+    ORDER BY word_id, type, id DESC`);
+  for (const r of rows) {
+    if (r.status === "done") continue;
+    const list = byWord.get(r.word_id) ?? [];
+    list.push({ type: r.type, status: r.status as AdminJob["status"], error: r.error });
+    byWord.set(r.word_id, list);
+  }
+  return byWord;
+}
+
 export async function wordJobs(db: Db, wordId: number): Promise<AdminJob[]> {
-  const rows = await db.execute<{ type: JobType; status: string; error: string | null }>(sql`
-    SELECT DISTINCT ON (type) type, status, error FROM jobs WHERE word_id = ${wordId} ORDER BY type, id DESC`);
-  return rows
-    .filter((r) => r.status !== "done")
-    .map((r) => ({ type: r.type, status: r.status as AdminJob["status"], error: r.error }));
+  return (await jobsForWords(db, [wordId])).get(wordId) ?? [];
 }
 
 /** Queued and running jobs, and failures that no newer job of the same word and type replaced. */

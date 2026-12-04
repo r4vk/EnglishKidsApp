@@ -68,6 +68,8 @@ export const AdminWord = z.object({
     .object({ license: z.string().nullable(), author: z.string().nullable(), sourceUrl: z.string().nullable() })
     .nullable(),
   candidates: z.array(AdminCandidate),
+  /** AI jobs still running or failed, one per type. */
+  jobs: z.array(AdminJob),
 });
 export type AdminWord = z.infer<typeof AdminWord>;
 

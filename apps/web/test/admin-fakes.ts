@@ -24,6 +24,7 @@ export const word = (over: Partial<AdminWord> = {}): AdminWord => ({
   audioUrl: null,
   image: null,
   candidates: [],
+  jobs: [],
   ...over,
 });
 

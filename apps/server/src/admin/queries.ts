@@ -1,6 +1,7 @@
 import type { AdminChapterDetail, AdminChapterSummary, AdminWord } from "@ek/shared";
 import { asc, eq, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { jobsForWords } from "../ai/queue.js";
 import type { Db } from "../db/client.js";
 import { assets, candidates, chapters, words } from "../db/schema.js";
 import { mediaUrl } from "../visibility.js";
@@ -45,7 +46,7 @@ async function loadCandidates(db: Db, wordIds: number[]) {
   return byWord;
 }
 
-function toAdminWord(r: WordRow, cands: AdminWord["candidates"] = []): AdminWord {
+function toAdminWord(r: WordRow, cands: AdminWord["candidates"] = [], jobs: AdminWord["jobs"] = []): AdminWord {
   const w = r.word;
   return {
     id: w.id,
@@ -58,6 +59,7 @@ function toAdminWord(r: WordRow, cands: AdminWord["candidates"] = []): AdminWord
     audioUrl: r.audioFile ? mediaUrl(r.audioFile) : null,
     image: r.imageFile ? { license: r.license, author: r.author, sourceUrl: r.sourceUrl } : null,
     candidates: cands,
+    jobs,
   };
 }
 
@@ -103,14 +105,13 @@ export async function adminChapterDetail(db: Db, id: number): Promise<AdminChapt
   const [ch] = await db.select().from(chapters).where(eq(chapters.id, id));
   if (!ch) return null;
   const rows = await loadWords(db, [id]);
-  const cands = await loadCandidates(
-    db,
-    rows.map((r) => r.word.id),
-  );
+  const ids = rows.map((r) => r.word.id);
+  const cands = await loadCandidates(db, ids);
+  const jobs = await jobsForWords(db, ids);
   return {
     ...summarize(ch, rows),
     coverWordId: ch.coverWordId,
-    words: rows.map((r) => toAdminWord(r, cands.get(r.word.id))),
+    words: rows.map((r) => toAdminWord(r, cands.get(r.word.id), jobs.get(r.word.id))),
   };
 }
 
