@@ -4,6 +4,7 @@ import { AiBanner } from "./AiBanner.js";
 import type { AdminApi } from "./api.js";
 import { InvisibleNote, STATUS_LABEL } from "./ChaptersPage.js";
 import { errorMessage } from "./messages.js";
+import { publishBlocker } from "./publish.js";
 import { WordRow } from "./WordRow.js";
 
 const POLL_MS = 3000;
@@ -150,15 +151,19 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
                 Ukryj
               </button>
             ) : (
-              <button
-                type="button"
-                className="admin-primary"
-                disabled={busy || chapter.visibleCount < 2}
-                title={chapter.visibleCount < 2 ? "Potrzeba co najmniej 2 zatwierdzonych słówek" : undefined}
-                onClick={() => act(() => api.setChapterStatus(chapterId, "published"))}
-              >
-                Opublikuj
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="admin-primary"
+                  disabled={busy || publishBlocker(chapter.visibleCount) !== null}
+                  onClick={() => act(() => api.setChapterStatus(chapterId, "published"))}
+                >
+                  Opublikuj
+                </button>
+                {publishBlocker(chapter.visibleCount) && (
+                  <span className="admin-blocker">{publishBlocker(chapter.visibleCount)}</span>
+                )}
+              </>
             )}
           </div>
 

@@ -367,3 +367,58 @@
   margin: 8px 0 12px;
   padding: 10px 14px;
 }
+
+/* Why a chapter cannot be published yet: always visible, never only a tooltip. */
+.admin-blocker {
+  color: var(--ink-soft, #5b6478);
+  font-size: 15px;
+}
+
+/* ⓘ and its bubble */
+.admin-info {
+  position: relative;
+  display: inline-flex;
+}
+
+.admin-info-btn {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0;
+  border-radius: 50%;
+  font-style: italic;
+  font-weight: 700;
+  font-family: Georgia, serif;
+  line-height: 1;
+}
+
+.admin-info-bubble {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  right: 0;
+  width: max-content;
+  max-width: min(320px, 80vw);
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 6px 24px rgb(29 53 87 / 0.18);
+  font-size: 15px;
+  text-align: left;
+}
+
+.admin-info-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 0;
+}
+
+.admin-info-list dt {
+  color: var(--ink-soft, #5b6478);
+}
+
+.admin-info-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import AdminApp from "../src/admin/AdminApp.js";
 import { AdminApiError } from "../src/admin/api.js";
 import { ChaptersPage } from "../src/admin/ChaptersPage.js";
+import { publishBlocker } from "../src/admin/publish.js";
 import { fakeApi, summary } from "./admin-fakes.js";
 
 afterEach(() => vi.restoreAllMocks());
@@ -128,4 +129,19 @@ describe("chapters page", () => {
     expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("Fruit"));
     expect(api.deleteChapter).toHaveBeenCalledWith(2);
   });
+});
+
+test("publishBlocker texts for 0, 1, 2", () => {
+  expect(publishBlocker(0)).toBe("Brakuje jeszcze 2 zatwierdzonych słówek (są 0 z 2).");
+  expect(publishBlocker(1)).toBe("Brakuje jeszcze 1 zatwierdzonego słówka (jest 1 z 2).");
+  expect(publishBlocker(2)).toBeNull();
+  expect(publishBlocker(7)).toBeNull();
+});
+
+test("the chapter list shows the publish blocker as text next to a disabled button", async () => {
+  const list = [summary({ id: 5, number: 5, title: "School", status: "draft", wordCount: 1, visibleCount: 1 })];
+  render(<ChaptersPage api={fakeApi({ chapters: vi.fn(async () => list) })} onOpen={vi.fn()} />);
+  const r = (await screen.findByText(/School/)).closest("li") as HTMLElement;
+  expect(within(r).getByRole("button", { name: "Opublikuj" })).toBeDisabled();
+  expect(within(r).getByText("Brakuje jeszcze 1 zatwierdzonego słówka (jest 1 z 2).")).toBeInTheDocument();
 });

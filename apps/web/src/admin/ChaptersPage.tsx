@@ -3,6 +3,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { AiBanner } from "./AiBanner.js";
 import type { AdminApi } from "./api.js";
 import { errorMessage } from "./messages.js";
+import { publishBlocker } from "./publish.js";
 
 export const STATUS_LABEL: Record<AdminChapterSummary["status"], string> = {
   draft: "szkic",
@@ -113,14 +114,18 @@ export function ChaptersPage({ api, onOpen }: { api: AdminApi; onOpen: (id: numb
                     Ukryj
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    disabled={busy || ch.visibleCount < 2}
-                    title={ch.visibleCount < 2 ? "Potrzeba co najmniej 2 zatwierdzonych słówek" : undefined}
-                    onClick={() => run(() => api.setChapterStatus(ch.id, "published"))}
-                  >
-                    Opublikuj
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      disabled={busy || publishBlocker(ch.visibleCount) !== null}
+                      onClick={() => run(() => api.setChapterStatus(ch.id, "published"))}
+                    >
+                      Opublikuj
+                    </button>
+                    {publishBlocker(ch.visibleCount) && (
+                      <span className="admin-blocker">{publishBlocker(ch.visibleCount)}</span>
+                    )}
+                  </>
                 )}
                 <button
                   type="button"
