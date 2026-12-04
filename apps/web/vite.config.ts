@@ -10,5 +10,18 @@ export default defineConfig({
     port: 5173,
     proxy: { "/api": api, "/media": api, "/healthz": api },
   },
-  build: { outDir: "dist", emptyOutDir: true },
+  build: {
+    outDir: "dist",
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // The admin chunk gets a fixed prefix so the service worker can leave it out of the children's precache.
+        chunkFileNames: (c) => (c.name === "AdminApp" ? "assets/admin-[hash].js" : "assets/[name]-[hash].js"),
+        assetFileNames: (a) =>
+          (a.names ?? []).some((n) => n.startsWith("AdminApp"))
+            ? "assets/admin-[hash][extname]"
+            : "assets/[name]-[hash][extname]",
+      },
+    },
+  },
 });

@@ -1,5 +1,7 @@
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
+import type { JWTVerifyGetKey } from "jose";
+import { adminRoutes } from "./admin/routes.js";
 import type { Config } from "./config.js";
 import { ContentCache } from "./content-cache.js";
 import type { Db } from "./db/client.js";
@@ -17,6 +19,8 @@ export interface AppDeps {
   healthTimeoutMs?: number;
   /** Public content snapshot; admin routes (M3) call `invalidate()` after every write. */
   content?: ContentCache;
+  /** Cloudflare Access key set override, for tests. */
+  jwks?: JWTVerifyGetKey;
 }
 
 export function createApp(deps: AppDeps): Hono {
@@ -40,6 +44,7 @@ export function createApp(deps: AppDeps): Hono {
   app.route("/", healthRoutes(config, pingDb, deps.healthTimeoutMs ?? 2000));
   app.route("/", publicRoutes(content));
   app.route("/", mediaRoutes(config.mediaDir));
+  app.route("/", adminRoutes({ config, db, content, jwks: deps.jwks }));
   app.route("/", spaRoutes(config.webDir)); // last: catch-all for client routes
 
   app.notFound((c) =>

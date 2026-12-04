@@ -8,7 +8,7 @@ import { defineConfig, type UserConfig } from "vite";
 export default defineConfig((): UserConfig => {
   const assetsDir = fileURLToPath(new URL("./dist/assets", import.meta.url));
   const assets = readdirSync(assetsDir)
-    .filter((f) => !f.endsWith(".map"))
+    .filter((f) => !f.endsWith(".map") && !f.startsWith("admin-")) // children never need the admin panel
     .sort()
     .map((f) => `/assets/${f}`);
   const precache = ["/", ...assets];

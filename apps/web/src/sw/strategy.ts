@@ -1,4 +1,5 @@
 import type { ContentBundle } from "@ek/shared";
+import { isAdminPath } from "../admin/paths.js";
 
 export type Route = "shell-asset" | "content" | "media" | "navigation" | "passthrough";
 
@@ -11,7 +12,8 @@ export function routeRequest(req: RequestInfo, origin: string): Route {
   if (url.pathname.startsWith("/assets/")) return "shell-asset";
   if (url.pathname === "/api/content") return "content";
   if (url.pathname.startsWith("/media/")) return "media";
-  if (req.mode === "navigate") return "navigation";
+  // Admin pages always go to the network, so Cloudflare Access can redirect to its login.
+  if (req.mode === "navigate") return isAdminPath(url.pathname) ? "passthrough" : "navigation";
   return "passthrough";
 }
 

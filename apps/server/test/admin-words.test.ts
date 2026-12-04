@@ -1,0 +1,138 @@
+import { AdminChapterDetail, AdminWord, ContentBundle } from "@ek/shared";
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Db } from "../src/db/client.js";
+import { candidates, chapters } from "../src/db/schema.js";
+import { adminApp } from "./helpers/admin.js";
+import { useTestDb } from "./helpers/db.js";
+import { makeAsset, makeChapter } from "./helpers/fixtures.js";
+
+let db: Db;
+let close: () => Promise<void>;
+let t: ReturnType<typeof adminApp>;
+beforeEach(async () => {
+  ({ db, close } = await useTestDb());
+  t = adminApp(db);
+});
+afterEach(async () => close());
+
+const content = async () => ContentBundle.parse(await (await t.app.request("/api/content")).json());
+const word = async (method: string, path: string, body?: unknown) => {
+  const res = await t.json(method, path, body);
+  return { status: res.status, word: res.status < 300 ? AdminWord.parse(res.body) : null, body: res.body };
+};
+
+describe("admin words", () => {
+  it("adds a word at the end as pending", async () => {
+    const ch = await makeChapter(db, { number: 1, words: [{ text: "cat" }, { text: "dog" }] });
+    const res = await word("POST", `/chapters/${ch.id}/words`, { text: " bird ", aiHint: "" });
+    expect(res.status).toBe(201);
+    expect(res.word).toMatchObject({
+      text: "bird",
+      aiHint: null,
+      status: "pending",
+      sortOrder: 2,
+      imageUrl: null,
+      audioUrl: null,
+      image: null,
+      candidates: [],
+    });
+    expect(t.invalidate).toHaveBeenCalled();
+    expect((await t.json("POST", "/chapters/999/words", { text: "x" })).status).toBe(404);
+    expect((await t.json("POST", `/chapters/${ch.id}/words`, { text: "" })).status).toBe(400);
+  });
+
+  it("editing the text hides the word from children until approved again", async () => {
+    const ch = await makeChapter(db, {
+      number: 1,
+      status: "published",
+      words: [{ text: "cat" }, { text: "dog" }, { text: "bird" }],
+    });
+    const [cat, dog] = ch.words;
+    const res = await word("PATCH", `/words/${dog?.id}`, { text: "dog2" });
+    expect(res.word).toMatchObject({ text: "dog2", status: "pending", audioUrl: null });
+    expect(res.word?.imageUrl).toMatch(/^\/media\//);
+    expect((await content()).chapters[0]?.words.map((w) => w.text)).toEqual(["cat", "bird"]);
+    await word("PATCH", `/words/${cat?.id}`, { text: "kitten" });
+    expect((await content()).chapters).toHaveLength(0);
+  });
+
+  it("editing only the hint keeps the approval", async () => {
+    const ch = await makeChapter(db, { number: 1, words: [{ text: "bat" }] });
+    const res = await word("PATCH", `/words/${ch.words[0]?.id}`, { aiHint: "zwierzę" });
+    expect(res.word).toMatchObject({ aiHint: "zwierzę", status: "approved" });
+    const same = await word("PATCH", `/words/${ch.words[0]?.id}`, { text: "bat" });
+    expect(same.word?.status).toBe("approved");
+  });
+
+  it("moves a word up and down within its chapter", async () => {
+    const ch = await makeChapter(db, { number: 1, words: [{ text: "a" }, { text: "b" }, { text: "c" }] });
+    const [a, , c] = ch.words;
+    const texts = (body: unknown) =>
+      AdminWord.array()
+        .parse(body)
+        .map((w) => w.text);
+    expect(texts((await t.json("POST", `/words/${c?.id}/move`, { direction: "up" })).body)).toEqual(["a", "c", "b"]);
+    const top = await t.json("POST", `/words/${a?.id}/move`, { direction: "up" });
+    expect(top.status).toBe(200);
+    expect(texts(top.body)).toEqual(["a", "c", "b"]);
+    expect(texts((await t.json("POST", `/words/${a?.id}/move`, { direction: "down" })).body)).toEqual(["c", "a", "b"]);
+    expect((await t.json("POST", `/words/${a?.id}/move`, { direction: "left" })).status).toBe(400);
+  });
+
+  it("approves only a complete word", async () => {
+    const ch = await makeChapter(db, {
+      number: 1,
+      words: [
+        { text: "a", audio: false },
+        { text: "b", approved: false },
+      ],
+    });
+    const [a, b] = ch.words;
+    expect(await t.json("POST", `/words/${a?.id}/approve`)).toEqual({ status: 409, body: { error: "incomplete" } });
+    const res = await word("POST", `/words/${b?.id}/approve`);
+    expect(res.word?.status).toBe("approved");
+    expect(t.invalidate).toHaveBeenCalled();
+  });
+
+  it("selecting a candidate sets the picture and asks for review", async () => {
+    const ch = await makeChapter(db, { number: 1, words: [{ text: "a" }, { text: "b" }] });
+    const [a, b] = ch.words;
+    const pic = await makeAsset(db, "image");
+    const [cand] = await db
+      .insert(candidates)
+      .values({ wordId: a!.id, assetId: pic.id, score: 8, rank: 1 })
+      .returning();
+    const res = await word("POST", `/words/${a?.id}/candidates/${cand?.id}/select`);
+    expect(res.word).toMatchObject({ imageUrl: `/media/${pic.fileName}`, status: "needs_review" });
+    expect((await t.json("POST", `/words/${b?.id}/candidates/${cand?.id}/select`)).status).toBe(404);
+  });
+
+  it("lists candidates by rank", async () => {
+    const ch = await makeChapter(db, { number: 1, words: [{ text: "a" }] });
+    const id = ch.words[0]!.id;
+    const [p1, p2] = [await makeAsset(db, "image"), await makeAsset(db, "image")];
+    await db.insert(candidates).values([
+      { wordId: id, assetId: p2.id, score: 5, rank: 2, reason: "ok" },
+      { wordId: id, assetId: p1.id, score: 9, rank: 1, reason: "best" },
+    ]);
+    const detail = AdminChapterDetail.parse((await t.json("GET", `/chapters/${ch.id}`)).body);
+    expect(detail.words[0]?.candidates.map((c) => c.reason)).toEqual(["best", "ok"]);
+  });
+
+  it("deletes a word and clears it as the cover", async () => {
+    const ch = await makeChapter(db, { number: 1, words: [{ text: "a" }, { text: "b" }] });
+    await t.json("PATCH", `/chapters/${ch.id}`, { coverWordId: ch.words[1]?.id });
+    expect((await t.call("DELETE", `/words/${ch.words[1]?.id}`)).status).toBe(204);
+    const [row] = await db.select().from(chapters).where(eq(chapters.id, ch.id));
+    expect(row?.coverWordId).toBeNull();
+    expect((await t.call("DELETE", `/words/${ch.words[1]?.id}`)).status).toBe(404);
+    expect(t.invalidate).toHaveBeenCalled();
+  });
+
+  it("unknown word is 404", async () => {
+    expect((await t.json("PATCH", "/words/999", { text: "x" })).status).toBe(404);
+    expect((await t.json("POST", "/words/999/approve")).status).toBe(404);
+    expect((await t.json("POST", "/words/999/move", { direction: "up" })).status).toBe(404);
+  });
+});
