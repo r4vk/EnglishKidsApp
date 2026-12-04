@@ -11,13 +11,15 @@ import type { ProgressStore } from "../progress.js";
 import { Frame } from "../ui/Frame.js";
 import { useNarrow } from "../ui/useNarrow.js";
 import { ChoiceExercise } from "./ChoiceExercise.js";
+import { MatchExercise } from "./MatchExercise.js";
 import type { ExerciseProps } from "./types.js";
 import { YesNoExercise } from "./YesNoExercise.js";
 
 /** Exercise component per mechanic; new kinds plug in here (spec 6.3). */
-const MECHANICS: Partial<Record<KindInfo["mechanic"], ComponentType<ExerciseProps>>> = {
+const MECHANICS: Record<KindInfo["mechanic"], ComponentType<ExerciseProps>> = {
   choice: ChoiceExercise,
   "yes-no": YesNoExercise,
+  match: MatchExercise,
 };
 
 type Props = {
@@ -91,7 +93,7 @@ export function ModuleRunner({ chapter, kind, bundle, progress, onDone, onBack, 
       autoPrompt={false}
       progress={{ done: state.passed.length, total: state.total }}
     >
-      {Exercise && !isDone(state) && (
+      {!isDone(state) && (
         <Exercise
           key={roundNo}
           kind={kind}
