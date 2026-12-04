@@ -12,6 +12,7 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState("");
   const [hint, setHint] = useState("");
+  const [renaming, setRenaming] = useState<{ number: string; title: string } | null>(null);
 
   const load = useCallback(() => api.chapter(chapterId).then(setChapter), [api, chapterId]);
 
@@ -46,6 +47,13 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
     }
   };
 
+  const rename = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!renaming) return;
+    const body = { number: Number(renaming.number), title: renaming.title };
+    if (await act(() => api.updateChapter(chapterId, body))) setRenaming(null);
+  };
+
   const coverId = chapter?.coverWordId ?? chapter?.words.find((w) => w.imageUrl)?.id ?? null;
 
   return (
@@ -60,9 +68,49 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
       )}
       {chapter && (
         <>
-          <h1>
-            Rozdział {chapter.number} · {chapter.title}
-          </h1>
+          {renaming ? (
+            <form className="admin-form admin-rename" onSubmit={rename}>
+              <label>
+                Numer
+                <input
+                  type="number"
+                  min={1}
+                  max={999}
+                  required
+                  value={renaming.number}
+                  onChange={(e) => setRenaming({ ...renaming, number: e.target.value })}
+                />
+              </label>
+              <label>
+                Tytuł
+                <input
+                  required
+                  maxLength={60}
+                  value={renaming.title}
+                  onChange={(e) => setRenaming({ ...renaming, title: e.target.value })}
+                />
+              </label>
+              <button type="submit" className="admin-primary" disabled={busy}>
+                Zapisz nazwę
+              </button>
+              <button type="button" onClick={() => setRenaming(null)}>
+                Anuluj
+              </button>
+            </form>
+          ) : (
+            <div className="admin-title-row">
+              <h1>
+                Rozdział {chapter.number} · {chapter.title}
+              </h1>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setRenaming({ number: String(chapter.number), title: chapter.title })}
+              >
+                Zmień nazwę rozdziału
+              </button>
+            </div>
+          )}
           <div className="admin-meta admin-chapter-meta">
             <span className={`admin-badge admin-badge-${chapter.status}`}>{STATUS_LABEL[chapter.status]}</span>
             <span>

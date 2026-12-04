@@ -327,3 +327,14 @@
   margin: 8px 0 0;
   font-size: 14px;
 }
+
+.admin-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.admin-rename {
+  margin: 12px 0 16px;
+}

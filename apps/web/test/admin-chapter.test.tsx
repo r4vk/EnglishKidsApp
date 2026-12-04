@@ -153,6 +153,31 @@ describe("chapter page", () => {
     expect(api.deleteWord).toHaveBeenCalledWith(1);
   });
 
+  // A typo in a title children see must not force deleting the chapter with all its words.
+  test("renames a chapter", async () => {
+    const { api } = setup([]);
+    await userEvent.click(await screen.findByRole("button", { name: "Zmień nazwę rozdziału" }));
+    const number = screen.getByLabelText("Numer");
+    expect(number).toHaveValue(1);
+    await userEvent.clear(number);
+    await userEvent.type(number, "7");
+    const title = screen.getByLabelText("Tytuł");
+    await userEvent.clear(title);
+    await userEvent.type(title, "Zwierzęta");
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz nazwę" }));
+    expect(api.updateChapter).toHaveBeenCalledWith(1, { number: 7, title: "Zwierzęta" });
+    expect(api.chapter).toHaveBeenCalledTimes(2);
+    expect(screen.queryByLabelText("Tytuł")).not.toBeInTheDocument();
+  });
+
+  test("keeps the rename form open when the number is taken", async () => {
+    setup([], { updateChapter: vi.fn(async () => Promise.reject(new AdminApiError(409, "number_taken"))) });
+    await userEvent.click(await screen.findByRole("button", { name: "Zmień nazwę rozdziału" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz nazwę" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Rozdział o tym numerze już istnieje.");
+    expect(screen.getByLabelText("Tytuł")).toBeInTheDocument();
+  });
+
   test("goes back to the list", async () => {
     const { onBack } = setup([]);
     await userEvent.click(await screen.findByRole("button", { name: "← Rozdziały" }));
