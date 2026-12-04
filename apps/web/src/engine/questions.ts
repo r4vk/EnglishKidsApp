@@ -55,7 +55,11 @@ export function buildYesNo(target: PublicWord, pool: WordPool, rng: Rng): YesNoQ
 export type MatchRound = { pairs: PublicWord[]; left: PublicWord[]; right: PublicWord[] };
 
 /** A one-word round would be trivial, so it is padded with up to two already passed words (not scored). */
-export function buildMatchRound(roundWords: readonly PublicWord[], passedWords: readonly PublicWord[], rng: Rng): MatchRound {
+export function buildMatchRound(
+  roundWords: readonly PublicWord[],
+  passedWords: readonly PublicWord[],
+  rng: Rng,
+): MatchRound {
   const fillers = roundWords.length === 1 ? shuffle(passedWords, rng).slice(0, 2) : [];
   const all = [...roundWords, ...fillers];
   return { pairs: [...roundWords], left: shuffle(all, rng), right: shuffle(all, rng) };
