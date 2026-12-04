@@ -131,7 +131,11 @@ export function WordDetails({
                 type="button"
                 className={`admin-candidate${cand.imageUrl === w.imageUrl ? " admin-candidate-chosen" : ""}`}
                 disabled={busy}
-                aria-label={`Propozycja ${i + 1}, ocena ${cand.score}`}
+                aria-label={
+                  cand.source === "generated"
+                    ? `Propozycja ${i + 1}, wygenerowana przez AI`
+                    : `Propozycja ${i + 1}, ocena ${cand.score}`
+                }
                 onClick={() => act(() => api.selectCandidate(w.id, cand.id))}
               >
                 <img src={cand.imageUrl} alt="" />

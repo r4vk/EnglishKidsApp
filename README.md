@@ -7,7 +7,8 @@ i wymowy, aż zrobi wszystko bezbłędnie. Działa na komputerze, tablecie i tel
 Administrator zakłada rozdziały i słówka; obrazki (wyszukane na wolnych licencjach albo wygenerowane
 przez AI) i wymowę system przygotowuje raz, po zapisie słówka, a admin je zatwierdza.
 
-**Status:** gotowa część dziecięca (M2), panel admina (M3) i pipeline AI (M4); w przygotowaniu wdrożenie. Dokument projektowy:
+**Status:** gotowa część dziecięca (M2), panel admina (M3), pipeline AI (M4), wdrożenie (M5) i tłumaczenia z
+przeglądem słówko po słówku (M6). Dokument projektowy:
 [docs/superpowers/specs/2026-12-04-englishkidsapp-design.md](docs/superpowers/specs/2026-12-04-englishkidsapp-design.md)
 
 Stos: TypeScript (Hono + React + Vite), PostgreSQL 16, Docker.
@@ -67,7 +68,9 @@ głosem OpenAI (wymaga `OPENAI_API_KEY`, curl i Dockera).
 
 ### Panel admina
 
-`/admin`: rozdziały i słówka, wgrywanie obrazka (zapisywany jako WebP 512 px) i nagrania MP3, zatwierdzanie,
+`/admin`: słówka wpisuje się w tabelce po polsku albo po angielsku i zapisuje całą listę naraz; AI tłumaczy brakującą
+stronę i przygotowuje obrazki oraz wymowę w tle. Gotowe słówka admin przegląda pojedynczo (obrazek, nagranie,
+„Zatwierdź”), a polskie tłumaczenie widzi tylko panel. Dalej: rozdziały, wgrywanie obrazka (zapisywany jako WebP 512 px) i nagrania MP3, zatwierdzanie,
 publikacja i ukrywanie. Dziecko widzi zmianę przy następnym uruchomieniu modułu. W dev panel działa bez logowania
 (żółty pasek „DEV”). W prod `/admin*` i `/api/admin*` chroni Cloudflare Access, a aplikacja dodatkowo sprawdza
 podpisany token i listę adresów `EK_ADMIN_EMAILS`. Bez `EK_CF_ACCESS_TEAM_DOMAIN` i `EK_CF_ACCESS_AUD`

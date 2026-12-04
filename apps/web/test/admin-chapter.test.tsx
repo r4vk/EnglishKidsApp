@@ -136,6 +136,15 @@ describe("chapter page", () => {
     expect(api.selectCandidate).toHaveBeenCalledWith(3, 32);
   });
 
+  test("an AI picture is named as such, not by a score", async () => {
+    const candidates = [
+      { id: 41, imageUrl: "/media/g1.webp", score: 0, reason: null, ...openverse, source: "generated" as const },
+    ];
+    setup([word({ id: 3, text: "kiwi", candidates })]);
+    const r = await open("kiwi");
+    expect(within(r).getByRole("button", { name: "Propozycja 1, wygenerowana przez AI" })).toBeInTheDocument();
+  });
+
   test("sets the cover", async () => {
     const { api } = setup([complete({ id: 1, text: "a" }), complete({ id: 2, text: "b" })], {}, null);
     expect(within(await row("a")).getByText("okładka")).toBeInTheDocument(); // first picture by default
