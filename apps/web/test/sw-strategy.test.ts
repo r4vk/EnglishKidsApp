@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { mediaToPrune, routeRequest } from "../src/sw/strategy.js";
+import { contentDecision, mediaToPrune, navigationFallback, routeRequest } from "../src/sw/strategy.js";
 import { bundle, chapter, word } from "./words.js";
 
 const origin = "https://english.r4vk.org";
@@ -48,4 +48,31 @@ test("prunes media no longer in the bundle", () => {
 test("keeps chapter covers", () => {
   const b = { version: "v", chapters: [{ ...chapter(1, [word(1, "cat")]), coverImageUrl: "/media/cover.svg" }] };
   expect(mediaToPrune(["/media/cover.svg"], b)).toEqual([]);
+});
+
+// When the tunnel or the server is down Cloudflare answers itself (502/530, an HTML page): the child should
+// still get the last known content and app shell, not an error screen.
+test("stores a fresh JSON bundle", () => {
+  expect(contentDecision(200, "application/json; charset=UTF-8")).toBe("store");
+});
+
+test("falls back to the cached bundle on a server error", () => {
+  expect(contentDecision(502, "text/html")).toBe("fallback");
+  expect(contentDecision(530, null)).toBe("fallback");
+});
+
+test("falls back to the cached bundle when a 200 is not JSON", () => {
+  expect(contentDecision(200, "text/html; charset=UTF-8")).toBe("fallback");
+});
+
+test("passes other answers through", () => {
+  expect(contentDecision(304, null)).toBe("pass");
+  expect(contentDecision(404, "application/json")).toBe("pass");
+});
+
+test("navigation falls back to the cached shell only on a server error", () => {
+  expect(navigationFallback(530)).toBe(true);
+  expect(navigationFallback(500)).toBe(true);
+  expect(navigationFallback(200)).toBe(false);
+  expect(navigationFallback(404)).toBe(false);
 });

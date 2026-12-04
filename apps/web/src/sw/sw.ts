@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import type { ContentBundle } from "@ek/shared";
-import { mediaToPrune, routeRequest } from "./strategy.js";
+import { contentDecision, mediaToPrune, navigationFallback, routeRequest } from "./strategy.js";
 
 // Service worker (spec 6.5): the app shell, the content bundle and all media live in Cache Storage,
 // so after the first visit exercises make no network requests and the app also works offline.
@@ -55,30 +55,40 @@ async function cacheFirst(name: string, req: Request): Promise<Response> {
 }
 
 async function navigation(req: Request): Promise<Response> {
+  let res: Response;
   try {
-    return await fetch(req);
+    res = await fetch(req);
   } catch (e) {
     const shell = await (await caches.open(SHELL)).match("/");
     if (shell) return shell;
     throw e;
   }
+  if (!navigationFallback(res.status)) return res;
+  return (await (await caches.open(SHELL)).match("/")) ?? res;
 }
 
-/** Network-first: the browser revalidates with the ETag (304 → cached body); offline → last known bundle. */
+/**
+ * Network-first: the browser revalidates with the ETag (304 → cached body). Offline, a server error or a
+ * non-JSON answer → the last known bundle.
+ */
 async function content(req: Request, event: FetchEvent): Promise<Response> {
   const cache = await caches.open(CONTENT);
+  let res: Response;
   try {
-    const res = await fetch(req);
-    if (res.status === 200) {
-      await cache.put("/api/content", res.clone());
-      event.waitUntil(prune(res.clone()));
-    }
-    return res;
+    res = await fetch(req);
   } catch (e) {
     const hit = await cache.match("/api/content");
     if (hit) return hit;
     throw e;
   }
+  const decision = contentDecision(res.status, res.headers.get("content-type"));
+  if (decision === "store") {
+    await cache.put("/api/content", res.clone());
+    event.waitUntil(prune(res.clone()));
+  } else if (decision === "fallback") {
+    return (await cache.match("/api/content")) ?? res;
+  }
+  return res;
 }
 
 async function prune(res: Response): Promise<void> {
