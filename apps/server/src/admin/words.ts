@@ -1,7 +1,6 @@
 import { WordCreate, WordMove, WordUpdate } from "@ek/shared";
 import { and, asc, eq, max } from "drizzle-orm";
 import { Hono } from "hono";
-import type { Db } from "../db/client.js";
 import { candidates, chapters, words } from "../db/schema.js";
 import { setWordAssets, wordOr404, wordRow } from "../word-assets.js";
 import type { AdminEnv } from "./auth.js";
