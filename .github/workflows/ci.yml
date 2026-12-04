@@ -67,10 +67,11 @@ jobs:
       - run: pnpm build
       - run: pnpm --filter @ek/web exec playwright install --with-deps chromium webkit
       - run: pnpm --filter @ek/server seed
-      - name: Start app
+      - name: Start app and AI worker (mock AI)
         run: |
           node apps/server/dist/main.js > ${{ runner.temp }}/server.log 2>&1 &
           curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 http://localhost:3000/healthz
+          node apps/server/dist/worker.js > ${{ runner.temp }}/worker.log 2>&1 &
       - run: pnpm --filter @ek/web e2e
         env:
           CI: "true"
@@ -81,6 +82,7 @@ jobs:
           path: |
             apps/web/playwright-report
             ${{ runner.temp }}/server.log
+            ${{ runner.temp }}/worker.log
           retention-days: 7
 
   image:

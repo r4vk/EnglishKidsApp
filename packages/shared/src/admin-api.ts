@@ -13,6 +13,28 @@ const trimmed = (min: number, max: number) => z.string().trim().min(min).max(max
 export const ChapterStatus = z.enum(["draft", "published", "hidden"]);
 export const WordStatus = z.enum(["pending", "processing", "needs_review", "approved", "failed"]);
 
+export const JobType = z.enum(["find_images", "generate_image", "generate_audio"]);
+export type JobType = z.infer<typeof JobType>;
+
+/** The latest job of one type for a word, unless it finished. */
+export const AdminJob = z.object({
+  type: JobType,
+  status: z.enum(["queued", "running", "failed"]),
+  error: z.string().nullable(),
+});
+export type AdminJob = z.infer<typeof AdminJob>;
+
+export const AiStatus = z.object({
+  provider: z.enum(["mock", "openai"]),
+  spentUsd: z.number(),
+  budgetUsd: z.number(),
+  exhausted: z.boolean(),
+  queued: z.number().int(),
+  running: z.number().int(),
+  failed: z.number().int(),
+});
+export type AiStatus = z.infer<typeof AiStatus>;
+
 export const ChapterCreate = z.object({
   number: z.number().int().min(1).max(999),
   title: trimmed(1, 60),
@@ -46,6 +68,8 @@ export const AdminWord = z.object({
     .object({ license: z.string().nullable(), author: z.string().nullable(), sourceUrl: z.string().nullable() })
     .nullable(),
   candidates: z.array(AdminCandidate),
+  /** AI jobs still running or failed, one per type. */
+  jobs: z.array(AdminJob),
 });
 export type AdminWord = z.infer<typeof AdminWord>;
 

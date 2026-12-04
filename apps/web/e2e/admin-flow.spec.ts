@@ -30,10 +30,13 @@ test("admin creates a chapter that a child can open", async ({ page, context }) 
     await page.getByLabel("Słówko", { exact: true }).fill(text);
     await page.getByRole("button", { name: "Dodaj słówko" }).click();
     const row = page.locator("li", { has: page.locator("strong", { hasText: new RegExp(`^${text}$`) }) });
-    await expect(row.getByText("brak obrazka i nagrania")).toBeVisible();
+    // The AI worker (mock in dev and CI) prepares a picture and a recording first; the admin replaces both.
+    await expect(row.getByText("do zatwierdzenia")).toBeVisible({ timeout: 20_000 });
+    const generated = (await row.locator(".admin-thumb").getAttribute("src")) ?? "";
     await row.getByLabel("Wgraj obrazek").setInputFiles(seed(`${file}.svg`));
-    await expect(row.getByText("brak nagrania")).toBeVisible();
+    await expect(row.locator(".admin-thumb")).not.toHaveAttribute("src", generated);
     await row.getByLabel("Wgraj nagranie (MP3)").setInputFiles(seed(`${file}.mp3`));
+    await expect(row.getByText("do zatwierdzenia")).toBeVisible();
     await row.getByRole("button", { name: "Zatwierdź" }).click();
     await expect(row.getByText("zatwierdzone")).toBeVisible();
   }

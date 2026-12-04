@@ -60,6 +60,7 @@ describe("admin api client", () => {
       audioUrl: null,
       image: { license: "CC0", author: null, sourceUrl: null },
       candidates: [],
+      jobs: [],
     };
     const { api, fetch } = setup(json(word));
     await api.uploadImage(5, new File(["x"], "cat.png"), { license: "CC0", author: "", sourceUrl: "" });

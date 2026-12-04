@@ -1,8 +1,16 @@
-import type { AdminWord } from "@ek/shared";
+import type { AdminWord, JobType } from "@ek/shared";
 import { type ChangeEvent, useState } from "react";
 import type { AdminApi } from "./api.js";
 
+const JOB_LABEL: Record<JobType, string> = {
+  find_images: "Szukanie obrazków",
+  generate_image: "Generowanie obrazka",
+  generate_audio: "Generowanie wymowy",
+};
+
 function statusLabel(w: AdminWord): string {
+  if (w.status === "processing") return "w toku…";
+  if (w.status === "failed") return "błąd";
   if (w.status === "pending" || !w.imageUrl || !w.audioUrl) {
     if (!w.imageUrl && !w.audioUrl) return "brak obrazka i nagrania";
     if (!w.imageUrl) return "brak obrazka";
@@ -10,7 +18,7 @@ function statusLabel(w: AdminWord): string {
   }
   return {
     pending: "brak",
-    processing: "w przygotowaniu",
+    processing: "w toku…",
     needs_review: "do zatwierdzenia",
     approved: "zatwierdzone",
     failed: "błąd",
@@ -35,6 +43,21 @@ export function WordRow({ word: w, isCover, isFirst, isLast, busy, api, act, onS
   const [licence, setLicence] = useState({ license: "", author: "", sourceUrl: "" });
   const [open, setOpen] = useState(w.status !== "approved");
   const complete = w.imageUrl !== null && w.audioUrl !== null;
+  const failed = w.jobs.filter((j) => j.status === "failed");
+  const active = (type: JobType) => w.jobs.some((j) => j.type === type && j.status !== "failed");
+
+  /** New AI output for this word. A new recording takes an approved word out of the exercises until approved again. */
+  const regenerate =
+    (start: (id: number) => Promise<unknown>, replacesRecording = false) =>
+    () => {
+      if (
+        replacesRecording &&
+        w.status === "approved" &&
+        !window.confirm(`„${w.text}” zniknie z ćwiczeń do ponownego zatwierdzenia. Kontynuować?`)
+      )
+        return;
+      void act(() => start(w.id));
+    };
 
   const save = async () => {
     const textChanged = text.trim() !== w.text;
@@ -95,11 +118,30 @@ export function WordRow({ word: w, isCover, isFirst, isLast, busy, api, act, onS
           </div>
         )}
         <div className="admin-meta">
-          <span className={`admin-badge admin-badge-${complete ? w.status : "pending"}`}>{statusLabel(w)}</span>
+          <span
+            className={`admin-badge admin-badge-${complete || w.status === "processing" || w.status === "failed" ? w.status : "pending"}`}
+          >
+            {statusLabel(w)}
+          </span>
           {isCover && <span className="admin-badge admin-badge-cover">okładka</span>}
         </div>
+        {failed.map((j) => (
+          <p key={j.type} className="admin-error">
+            {JOB_LABEL[j.type]}: {j.error ?? "nieznany błąd"}
+          </p>
+        ))}
       </div>
       <div className="admin-actions">
+        {failed.length > 0 && (
+          <button
+            type="button"
+            className="admin-primary"
+            disabled={busy}
+            onClick={() => act(() => api.retryWord(w.id))}
+          >
+            Ponów
+          </button>
+        )}
         {w.audioUrl && (
           <button type="button" onClick={play}>
             Odsłuchaj
@@ -109,8 +151,14 @@ export function WordRow({ word: w, isCover, isFirst, isLast, busy, api, act, onS
           <button
             type="button"
             className="admin-primary"
-            disabled={busy || !complete}
-            title={complete ? undefined : "Najpierw obrazek i nagranie"}
+            disabled={busy || !complete || active("generate_audio")}
+            title={
+              !complete
+                ? "Najpierw obrazek i nagranie"
+                : active("generate_audio")
+                  ? "Poczekaj na nową wymowę"
+                  : undefined
+            }
             onClick={() => act(() => api.approveWord(w.id))}
           >
             Zatwierdź
@@ -182,6 +230,21 @@ export function WordRow({ word: w, isCover, isFirst, isLast, busy, api, act, onS
             ))}
           </div>
         )}
+        <div className="admin-ai-actions">
+          <button type="button" disabled={busy || active("find_images")} onClick={regenerate(api.searchImages)}>
+            Szukaj obrazków ponownie
+          </button>
+          <button type="button" disabled={busy || active("generate_image")} onClick={regenerate(api.generateImage)}>
+            Wygeneruj obrazek AI
+          </button>
+          <button
+            type="button"
+            disabled={busy || active("generate_audio")}
+            onClick={regenerate(api.generateAudio, true)}
+          >
+            Wygeneruj wymowę ponownie
+          </button>
+        </div>
         <div className="admin-uploads">
           <fieldset>
             <legend>Własny obrazek</legend>

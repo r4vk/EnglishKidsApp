@@ -59,8 +59,8 @@ export function CreditsScreen({ onBack }: { onBack: () => void }) {
         )}
         <h2>Głosy</h2>
         <p>
-          Wymowa słówek i polskie polecenia są generowane syntetycznie (espeak-ng, a docelowo model AI OpenAI). To nie
-          są nagrania prawdziwych osób.
+          Wymowa słówek i polskie polecenia są generowane syntetycznie (model AI OpenAI lub syntezator espeak-ng). To
+          nie są nagrania prawdziwych osób. Część ilustracji wygenerowano modelem AI (OpenAI).
         </p>
         <h2>Kroje pisma</h2>
         <p>Andika (SIL International) i Patrick Hand (Patrick Wagesreiter), licencja SIL Open Font License 1.1.</p>

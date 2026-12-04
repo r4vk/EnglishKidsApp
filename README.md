@@ -7,14 +7,14 @@ i wymowy, aż zrobi wszystko bezbłędnie. Działa na komputerze, tablecie i tel
 Administrator zakłada rozdziały i słówka; obrazki (wyszukane na wolnych licencjach albo wygenerowane
 przez AI) i wymowę system przygotowuje raz, po zapisie słówka, a admin je zatwierdza.
 
-**Status:** gotowa część dziecięca (M2) i panel admina (M3), w przygotowaniu pipeline AI. Dokument projektowy:
+**Status:** gotowa część dziecięca (M2), panel admina (M3) i pipeline AI (M4); w przygotowaniu wdrożenie. Dokument projektowy:
 [docs/superpowers/specs/2026-12-04-englishkidsapp-design.md](docs/superpowers/specs/2026-12-04-englishkidsapp-design.md)
 
 Stos: TypeScript (Hono + React + Vite), PostgreSQL 16, Docker.
 
 ## Uruchomienie lokalne
 
-Wymagany Docker. Całość (baza, aplikacja, przykładowe rozdziały):
+Wymagany Docker. Całość (baza, aplikacja, worker AI z atrapą, przykładowe rozdziały):
 
 ```bash
 docker compose up --build
@@ -34,6 +34,10 @@ pnpm install
 docker compose up -d postgres
 pnpm --filter @ek/server seed
 pnpm --filter @ek/server dev
+```
+
+```bash
+pnpm --filter @ek/server worker
 ```
 
 ```bash
@@ -59,7 +63,7 @@ pnpm --filter @ek/web e2e
 ```
 
 Polskie polecenia głosowe są w `apps/web/src/assets/prompts/`; generuje je `apps/web/scripts/make-prompts.sh`
-(wymaga Dockera).
+głosem OpenAI (wymaga `OPENAI_API_KEY`, curl i Dockera).
 
 ### Panel admina
 
@@ -68,6 +72,26 @@ publikacja i ukrywanie. Dziecko widzi zmianę przy następnym uruchomieniu modu�
 (żółty pasek „DEV”). W prod `/admin*` i `/api/admin*` chroni Cloudflare Access, a aplikacja dodatkowo sprawdza
 podpisany token i listę adresów `EK_ADMIN_EMAILS`. Bez `EK_CF_ACCESS_TEAM_DOMAIN` i `EK_CF_ACCESS_AUD`
 aplikacja w prod nie wystartuje.
+
+### Pipeline AI
+
+Po dodaniu słówka (i po zmianie jego tekstu) osobny proces `worker` przygotowuje je w tle; słówko ma wtedy status
+„w toku…”, a panel sam się odświeża. Worker szuka obrazków w Openverse i Wikimedia Commons (tylko CC0, domena
+publiczna, CC BY, CC BY-SA), ocenia je modelem wizyjnym i zostawia 4 najlepsze z oceną co najmniej 6/10 jako
+propozycje; najlepszą od razu wstawia. Gdy nic nie przejdzie progu, generuje 2 obrazki AI. Wymowę generuje
+syntezator mowy OpenAI. Słówko zawsze zatwierdza admin, a worker nie zmienia plików zatwierdzonego słówka.
+
+Kolejka jest w tabeli `jobs`. Nieudane zadanie wraca po 30 s i po 2 min; po trzeciej porażce słówko ma status
+„błąd” z treścią błędu i przyciskiem „Ponów”. W szczegółach słówka są też przyciski „Szukaj obrazków ponownie”,
+„Wygeneruj obrazek AI” i „Wygeneruj wymowę ponownie”. Gdy koszty w danym miesiącu dojdą do `EK_MONTHLY_BUDGET_USD`,
+worker czeka do następnego miesiąca, a panel pokazuje komunikat.
+
+W dev i CI działa atrapa (`EK_AI_PROVIDER=mock`): obrazki i nagrania z `apps/server/seed-assets`, bez sieci.
+Prawdziwe API sprawdza test dymny dla jednego słowa (bez bazy; pliki trafiają do katalogu tymczasowego):
+
+```bash
+EK_OPENAI_API_KEY=… pnpm --filter @ek/server ai-smoke apple
+```
 
 Konfiguracja: wszystkie zmienne mają prefiks `EK_` — opis w [.env.example](.env.example).
 

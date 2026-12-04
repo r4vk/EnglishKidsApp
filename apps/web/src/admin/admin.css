@@ -159,6 +159,16 @@
   background: var(--sun);
 }
 
+.admin-badge-processing {
+  background: var(--grid);
+  font-style: italic;
+}
+
+.admin-badge-failed {
+  background: var(--oops);
+  color: #fff;
+}
+
 .admin-actions {
   display: flex;
   flex-wrap: wrap;
@@ -290,6 +300,13 @@
   object-fit: contain;
 }
 
+.admin-ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
 .admin-uploads {
   display: flex;
   flex-wrap: wrap;
@@ -344,4 +361,9 @@
   border-left: 4px solid var(--oops);
   background: #fff;
   font-weight: 700;
+}
+
+.admin-banner {
+  margin: 8px 0 12px;
+  padding: 10px 14px;
 }

@@ -1,42 +1,43 @@
-import { type AdminWord, WordCreate, WordMove, WordUpdate } from "@ek/shared";
+import { type JobType, WordCreate, WordMove, WordUpdate } from "@ek/shared";
 import { and, asc, eq, max } from "drizzle-orm";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
+import { enqueue, refreshWordStatus, wordJobs } from "../ai/queue.js";
 import type { Db } from "../db/client.js";
 import { candidates, chapters, words } from "../db/schema.js";
+import { setWordAssets, wordOr404, wordRow } from "../word-assets.js";
 import type { AdminEnv } from "./auth.js";
 import { HttpError, idParam, jsonBody, notFound } from "./http.js";
-import { adminChapterDetail, adminWord } from "./queries.js";
+import { adminChapterDetail } from "./queries.js";
 import type { AdminDeps } from "./routes.js";
 import { wordStatus } from "./rules.js";
 
-async function wordRow(db: Db, id: number) {
-  const [row] = await db.select().from(words).where(eq(words.id, id));
-  if (!row) throw notFound();
-  return row;
-}
-
-async function wordOr404(db: Db, id: number): Promise<AdminWord> {
-  const w = await adminWord(db, id);
-  if (!w) throw notFound();
-  return w;
-}
-
-/** Sets a new picture and/or recording; the admin has to look at the word again, so the approval goes. */
-export async function setWordAssets(
-  db: Db,
-  wordId: number,
-  patch: { imageAssetId?: number | null; audioAssetId?: number | null },
-): Promise<AdminWord> {
-  const row = await wordRow(db, wordId);
-  const imageAssetId = patch.imageAssetId === undefined ? row.imageAssetId : patch.imageAssetId;
-  const audioAssetId = patch.audioAssetId === undefined ? row.audioAssetId : patch.audioAssetId;
-  const status = wordStatus({ hasImage: imageAssetId !== null, hasAudio: audioAssetId !== null, approved: false });
-  await db.update(words).set({ imageAssetId, audioAssetId, status }).where(eq(words.id, wordId));
-  return wordOr404(db, wordId);
+async function startJobs(db: Db, wordId: number, types: JobType[]): Promise<void> {
+  for (const type of types) await enqueue(db, type, wordId);
+  await refreshWordStatus(db, wordId);
 }
 
 export function wordRoutes({ db, content }: AdminDeps): Hono<AdminEnv> {
   const changed = () => content.invalidate();
+
+  /**
+   * Admin asked for new AI output. Picture jobs only add candidates to an approved word, so it stays approved;
+   * a new recording replaces the old one, so the word loses its approval first and the worker may set it.
+   */
+  const regenerate = (type: JobType) => async (c: Context<AdminEnv>) => {
+    const id = idParam(c, "id");
+    const row = await wordRow(db, id);
+    if (type === "generate_audio" && row.status === "approved") {
+      const status = wordStatus({
+        hasImage: row.imageAssetId !== null,
+        hasAudio: row.audioAssetId !== null,
+        approved: false,
+      });
+      await db.update(words).set({ status }).where(eq(words.id, id));
+      changed();
+    }
+    await startJobs(db, id, [type]);
+    return c.json(await wordOr404(db, id));
+  };
 
   return new Hono<AdminEnv>()
     .post("/chapters/:id/words", async (c) => {
@@ -58,8 +59,10 @@ export function wordRoutes({ db, content }: AdminDeps): Hono<AdminEnv> {
           sortOrder: last?.max === null || last?.max === undefined ? 0 : last.max + 1,
         })
         .returning({ id: words.id });
+      const id = (row as { id: number }).id;
+      await startJobs(db, id, ["find_images", "generate_audio"]);
       changed();
-      return c.json(await wordOr404(db, (row as { id: number }).id), 201);
+      return c.json(await wordOr404(db, id), 201);
     })
     .patch("/words/:id", async (c) => {
       const id = idParam(c, "id");
@@ -75,8 +78,21 @@ export function wordRoutes({ db, content }: AdminDeps): Hono<AdminEnv> {
       }
       if (Object.keys(set).length > 0) {
         await db.update(words).set(set).where(eq(words.id, id));
+        // Spec 7.2.6: new text, new pronunciation and a new picture search (the current picture stays).
+        if (set.text !== undefined) await startJobs(db, id, ["find_images", "generate_audio"]);
         changed();
       }
+      return c.json(await wordOr404(db, id));
+    })
+    .post("/words/:id/search-images", regenerate("find_images"))
+    .post("/words/:id/generate-image", regenerate("generate_image"))
+    .post("/words/:id/generate-audio", regenerate("generate_audio"))
+    .post("/words/:id/retry", async (c) => {
+      const id = idParam(c, "id");
+      await wordRow(db, id);
+      const failed = (await wordJobs(db, id)).filter((j) => j.status === "failed").map((j) => j.type);
+      if (failed.length === 0) throw new HttpError(409, "nothing_to_retry");
+      await startJobs(db, id, failed);
       return c.json(await wordOr404(db, id));
     })
     .post("/words/:id/move", async (c) => {

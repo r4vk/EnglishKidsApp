@@ -10,6 +10,7 @@ const MESSAGES: Record<string, string> = {
   invalid: "Sprawdź pola formularza.",
   not_found: "Tego już nie ma — odśwież stronę.",
   forbidden: "To konto nie ma dostępu do panelu.",
+  nothing_to_retry: "Nie ma nieudanych zadań do ponowienia — odśwież stronę.",
   cross_site: "Żądanie odrzucone. Odśwież stronę panelu.",
   session_expired: "Sesja wygasła — ładuję stronę ponownie…",
   session_expired_again:

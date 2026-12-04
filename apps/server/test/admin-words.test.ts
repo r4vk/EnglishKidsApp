@@ -23,14 +23,14 @@ const word = async (method: string, path: string, body?: unknown) => {
 };
 
 describe("admin words", () => {
-  it("adds a word at the end as pending", async () => {
+  it("adds a word at the end and starts the AI pipeline", async () => {
     const ch = await makeChapter(db, { number: 1, words: [{ text: "cat" }, { text: "dog" }] });
     const res = await word("POST", `/chapters/${ch.id}/words`, { text: " bird ", aiHint: "" });
     expect(res.status).toBe(201);
     expect(res.word).toMatchObject({
       text: "bird",
       aiHint: null,
-      status: "pending",
+      status: "processing",
       sortOrder: 2,
       imageUrl: null,
       audioUrl: null,
@@ -50,7 +50,7 @@ describe("admin words", () => {
     });
     const [cat, dog] = ch.words;
     const res = await word("PATCH", `/words/${dog?.id}`, { text: "dog2" });
-    expect(res.word).toMatchObject({ text: "dog2", status: "pending", audioUrl: null });
+    expect(res.word).toMatchObject({ text: "dog2", status: "processing", audioUrl: null });
     expect(res.word?.imageUrl).toMatch(/^\/media\//);
     expect((await content()).chapters[0]?.words.map((w) => w.text)).toEqual(["cat", "bird"]);
     await word("PATCH", `/words/${cat?.id}`, { text: "kitten" });

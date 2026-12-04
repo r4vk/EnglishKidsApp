@@ -71,7 +71,8 @@ export const candidates = pgTable("candidates", {
 export const jobs = pgTable("jobs", {
   id: serial("id").primaryKey(),
   type: text("type").notNull(),
-  wordId: integer("word_id").references(() => words.id, { onDelete: "cascade" }),
+  // Set null, not cascade: a deleted word's jobs keep their cost in the monthly budget.
+  wordId: integer("word_id").references(() => words.id, { onDelete: "set null" }),
   status: jobStatus("status").notNull().default("queued"),
   attempts: integer("attempts").notNull().default(0),
   runAfter: timestamp("run_after", { withTimezone: true }).notNull().defaultNow(),
