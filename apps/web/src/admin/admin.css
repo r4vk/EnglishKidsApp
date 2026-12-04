@@ -338,3 +338,10 @@
 .admin-rename {
   margin: 12px 0 16px;
 }
+
+.admin-warning {
+  padding: 1px 10px;
+  border-left: 4px solid var(--oops);
+  background: #fff;
+  font-weight: 700;
+}

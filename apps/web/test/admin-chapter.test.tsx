@@ -178,6 +178,16 @@ describe("chapter page", () => {
     expect(screen.getByLabelText("Tytuł")).toBeInTheDocument();
   });
 
+  test("warns on the chapter screen too", async () => {
+    const api = fakeApi({
+      chapter: vi.fn(async () => detail([complete({ status: "approved" })], { status: "published", visibleCount: 1 })),
+    });
+    render(<ChapterPage api={api} chapterId={1} onBack={() => {}} />);
+    expect(
+      await screen.findByText("Dzieci go nie widzą: potrzeba co najmniej 2 zatwierdzonych słówek."),
+    ).toBeInTheDocument();
+  });
+
   test("goes back to the list", async () => {
     const { onBack } = setup([]);
     await userEvent.click(await screen.findByRole("button", { name: "← Rozdziały" }));

@@ -66,6 +66,21 @@ describe("chapters page", () => {
     expect(within(row("Toys")).getByText("ukryty")).toBeInTheDocument();
   });
 
+  // After text edits a published chapter can drop below 2 visible words and vanish for children.
+  test("warns when a published chapter is not visible to children", async () => {
+    const list = [
+      ...chapters,
+      summary({ id: 4, number: 4, title: "Colors", status: "published", wordCount: 3, visibleCount: 1 }),
+    ];
+    setup({ chapters: vi.fn(async () => list) });
+    await screen.findByText(/Colors/);
+    expect(
+      within(row("Colors")).getByText("Dzieci go nie widzą: potrzeba co najmniej 2 zatwierdzonych słówek."),
+    ).toBeInTheDocument();
+    expect(within(row("Animals")).queryByText(/Dzieci go nie widzą/)).not.toBeInTheDocument();
+    expect(within(row("Fruit")).queryByText(/Dzieci go nie widzą/)).not.toBeInTheDocument();
+  });
+
   test("creates a chapter and opens it", async () => {
     const { api, onOpen } = setup({ createChapter: vi.fn(async () => summary({ id: 9, number: 4, title: "Colors" })) });
     await screen.findByText(/Animals/);

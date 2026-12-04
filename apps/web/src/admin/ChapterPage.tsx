@@ -1,7 +1,7 @@
 import type { AdminChapterDetail } from "@ek/shared";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import type { AdminApi } from "./api.js";
-import { STATUS_LABEL } from "./ChaptersPage.js";
+import { InvisibleNote, STATUS_LABEL } from "./ChaptersPage.js";
 import { errorMessage } from "./messages.js";
 import { WordRow } from "./WordRow.js";
 
@@ -116,6 +116,7 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
             <span>
               {chapter.visibleCount} z {chapter.wordCount} słówek widocznych dla dzieci
             </span>
+            <InvisibleNote chapter={chapter} />
             {chapter.status === "published" ? (
               <button
                 type="button"

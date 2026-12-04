@@ -9,6 +9,12 @@ export const STATUS_LABEL: Record<AdminChapterSummary["status"], string> = {
   hidden: "ukryty",
 };
 
+/** Children see a published chapter only with at least 2 visible words (visibility.ts on the server). */
+export function InvisibleNote({ chapter }: { chapter: Pick<AdminChapterSummary, "status" | "visibleCount"> }) {
+  if (chapter.status !== "published" || chapter.visibleCount >= 2) return null;
+  return <span className="admin-warning">Dzieci go nie widzą: potrzeba co najmniej 2 zatwierdzonych słówek.</span>;
+}
+
 export function ChaptersPage({ api, onOpen }: { api: AdminApi; onOpen: (id: number) => void }) {
   const [list, setList] = useState<AdminChapterSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -92,6 +98,7 @@ export function ChaptersPage({ api, onOpen }: { api: AdminApi; onOpen: (id: numb
                   <span>
                     {ch.visibleCount} z {ch.wordCount} słówek widocznych
                   </span>
+                  <InvisibleNote chapter={ch} />
                 </div>
               </div>
               <div className="admin-actions">
