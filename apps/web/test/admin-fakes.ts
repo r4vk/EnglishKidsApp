@@ -17,6 +17,7 @@ export const word = (over: Partial<AdminWord> = {}): AdminWord => ({
   id: 10,
   chapterId: 1,
   text: "cat",
+  textPl: null,
   aiHint: null,
   status: "pending",
   sortOrder: 0,

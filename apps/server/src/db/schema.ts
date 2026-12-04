@@ -1,4 +1,5 @@
-import { integer, numeric, pgEnum, pgTable, real, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { check, integer, numeric, pgEnum, pgTable, real, serial, text, timestamp } from "drizzle-orm/pg-core";
 
 export const chapterStatus = pgEnum("chapter_status", ["draft", "published", "hidden"]);
 export const wordStatus = pgEnum("word_status", ["pending", "processing", "needs_review", "approved", "failed"]);
@@ -40,20 +41,27 @@ export const assets = pgTable("assets", {
   createdAt: createdAt(),
 });
 
-export const words = pgTable("words", {
-  id: serial("id").primaryKey(),
-  chapterId: integer("chapter_id")
-    .notNull()
-    .references(() => chapters.id, { onDelete: "cascade" }),
-  text: text("text").notNull(),
-  aiHint: text("ai_hint"),
-  status: wordStatus("status").notNull().default("pending"),
-  imageAssetId: integer("image_asset_id").references(() => assets.id),
-  audioAssetId: integer("audio_asset_id").references(() => assets.id),
-  sortOrder: integer("sort_order").notNull().default(0),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-});
+export const words = pgTable(
+  "words",
+  {
+    id: serial("id").primaryKey(),
+    chapterId: integer("chapter_id")
+      .notNull()
+      .references(() => chapters.id, { onDelete: "cascade" }),
+    /** The English word children learn. Null until the AI has translated a word typed in Polish. */
+    text: text("text"),
+    /** The Polish word; shown only in the admin panel. */
+    textPl: text("text_pl"),
+    aiHint: text("ai_hint"),
+    status: wordStatus("status").notNull().default("pending"),
+    imageAssetId: integer("image_asset_id").references(() => assets.id),
+    audioAssetId: integer("audio_asset_id").references(() => assets.id),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [check("words_text_or_text_pl", sql`${t.text} IS NOT NULL OR ${t.textPl} IS NOT NULL`)],
+);
 
 export const candidates = pgTable("candidates", {
   id: serial("id").primaryKey(),

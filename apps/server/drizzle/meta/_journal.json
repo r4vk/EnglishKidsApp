@@ -15,6 +15,13 @@
       "when": 1796398301115,
       "tag": "0001_jobs_word_set_null",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796416683622,
+      "tag": "0002_words_text_pl",
+      "breakpoints": true
     }
   ]
 }

@@ -6,6 +6,7 @@ const JOB_LABEL: Record<JobType, string> = {
   find_images: "Szukanie obrazków",
   generate_image: "Generowanie obrazka",
   generate_audio: "Generowanie wymowy",
+  translate: "Tłumaczenie",
 };
 
 function statusLabel(w: AdminWord): string {
@@ -38,7 +39,7 @@ interface Props {
 
 export function WordRow({ word: w, isCover, isFirst, isLast, busy, api, act, onSetCover }: Props) {
   const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(w.text);
+  const [text, setText] = useState(w.text ?? "");
   const [hint, setHint] = useState(w.aiHint ?? "");
   const [licence, setLicence] = useState({ license: "", author: "", sourceUrl: "" });
   const [open, setOpen] = useState(w.status !== "approved");
@@ -60,7 +61,7 @@ export function WordRow({ word: w, isCover, isFirst, isLast, busy, api, act, onS
     };
 
   const save = async () => {
-    const textChanged = text.trim() !== w.text;
+    const textChanged = text.trim() !== (w.text ?? "");
     if (
       textChanged &&
       (w.audioUrl || w.status === "approved") &&
@@ -103,7 +104,7 @@ export function WordRow({ word: w, isCover, isFirst, isLast, busy, api, act, onS
             <button
               type="button"
               onClick={() => {
-                setText(w.text);
+                setText(w.text ?? "");
                 setHint(w.aiHint ?? "");
                 setEditing(false);
               }}

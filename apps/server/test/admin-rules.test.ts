@@ -11,11 +11,14 @@ describe("word status", () => {
 });
 
 describe("publishing", () => {
-  const visible = { status: "approved" as const, imageAssetId: 1, audioAssetId: 2 };
+  const visible = { status: "approved" as const, text: "cat" as string | null, imageAssetId: 1, audioAssetId: 2 };
   it("a visible word is approved and complete", () => {
     expect(isVisible(visible)).toBe(true);
     expect(isVisible({ ...visible, audioAssetId: null })).toBe(false);
     expect(isVisible({ ...visible, status: "needs_review" })).toBe(false);
+  });
+  it("isVisible false without text", () => {
+    expect(isVisible({ ...visible, text: null })).toBe(false);
   });
   it("publishing needs two visible words", () => {
     expect(canPublish([visible, { ...visible, status: "needs_review" }])).toBe(false);

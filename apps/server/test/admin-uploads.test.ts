@@ -95,6 +95,7 @@ describe("admin uploads", () => {
       sourceUrl: "https://example.org/b",
     });
     expect(AdminWord.parse(await res.json()).image).toEqual({
+      source: "upload",
       license: "CC BY 4.0",
       author: "Ala",
       sourceUrl: "https://example.org/b",
@@ -118,11 +119,11 @@ describe("admin uploads", () => {
       .toBuffer();
     await upload(`/words/${ch.words[0]!.id}/image`, blob(png), "a.png", { license: "CC BY 4.0", author: "Ala" });
     const again = AdminWord.parse(await (await upload(`/words/${ch.words[1]!.id}/image`, blob(png), "b.png")).json());
-    expect(again.image).toEqual({ license: "CC BY 4.0", author: "Ala", sourceUrl: null });
+    expect(again.image).toEqual({ source: "upload", license: "CC BY 4.0", author: "Ala", sourceUrl: null });
     const changed = AdminWord.parse(
       await (await upload(`/words/${ch.words[1]!.id}/image`, blob(png), "b.png", { author: "Ola" })).json(),
     );
-    expect(changed.image).toEqual({ license: "CC BY 4.0", author: "Ola", sourceUrl: null });
+    expect(changed.image).toEqual({ source: "upload", license: "CC BY 4.0", author: "Ola", sourceUrl: null });
   });
 
   it("a picture without a licence stays out of the credits", async () => {
@@ -136,7 +137,7 @@ describe("admin uploads", () => {
       .png()
       .toBuffer();
     const w = AdminWord.parse(await (await upload(`/words/${b}/image`, blob(png), "b.png", { license: " " })).json());
-    expect(w.image).toEqual({ license: null, author: null, sourceUrl: null });
+    expect(w.image).toEqual({ source: "upload", license: null, author: null, sourceUrl: null });
     await t.json("POST", `/words/${b}/approve`);
     const credits = Credit.array().parse(await (await t.app.request("/api/credits")).json());
     expect(credits.map((c) => c.imageUrl)).not.toContain(w.imageUrl);

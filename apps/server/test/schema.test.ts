@@ -26,6 +26,17 @@ describe("db schema", () => {
     expect(await db.select().from(words)).toHaveLength(0);
   });
 
+  it("insert word with neither text nor text_pl is rejected", async () => {
+    const [ch] = await db.insert(chapters).values({ number: 1, title: "A" }).returning();
+    await expect(db.insert(words).values({ chapterId: ch!.id, text: null, textPl: null })).rejects.toThrow();
+  });
+
+  it("insert word with only text_pl is accepted", async () => {
+    const [ch] = await db.insert(chapters).values({ number: 1, title: "A" }).returning();
+    const [w] = await db.insert(words).values({ chapterId: ch!.id, textPl: "kot" }).returning();
+    expect(w).toMatchObject({ text: null, textPl: "kot", status: "pending" });
+  });
+
   it("enforces unique chapter number", async () => {
     await db.insert(chapters).values({ number: 2, title: "A" });
     await expect(db.insert(chapters).values({ number: 2, title: "B" })).rejects.toThrow();

@@ -38,6 +38,7 @@ async function loadVisibleWords(db: Db) {
       and(
         eq(chapters.status, "published"),
         eq(words.status, "approved"),
+        isNotNull(words.text),
         isNotNull(words.imageAssetId),
         isNotNull(words.audioAssetId),
       ),
@@ -49,7 +50,8 @@ type VisibleRow = Awaited<ReturnType<typeof loadVisibleWords>>[number];
 
 const toPublicWord = (r: VisibleRow): PublicWord => ({
   id: r.wordId,
-  text: r.text,
+  // Never null here: loadVisibleWords filters on it.
+  text: r.text ?? "",
   imageUrl: mediaUrl(r.imageFile),
   audioUrl: mediaUrl(r.audioFile),
 });

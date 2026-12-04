@@ -55,6 +55,30 @@ describe("GET /api/content", () => {
     expect((await contentOf(app)).chapters[0]?.words.map((w) => w.text)).toEqual(["cat", "dog"]);
   });
 
+  it("an approved word without English text is never visible", async () => {
+    await makeChapter(db, {
+      number: 1,
+      status: "published",
+      words: [{ text: "cat" }, { text: "dog" }, { text: null, textPl: "lis" }],
+    });
+    expect((await contentOf(app)).chapters[0]?.words.map((w) => w.text)).toEqual(["cat", "dog"]);
+  });
+
+  it("content never contains text_pl", async () => {
+    await makeChapter(db, {
+      number: 1,
+      status: "published",
+      words: [
+        { text: "cat", textPl: "kotek" },
+        { text: "dog", textPl: "piesek" },
+      ],
+    });
+    const raw = await (await app.request("/api/content")).text();
+    expect(raw).toContain("cat");
+    expect(raw).not.toContain("kotek");
+    expect(raw).not.toContain("piesek");
+  });
+
   it("uses the chosen cover word when it is visible", async () => {
     const ch = await makeChapter(db, { number: 1, status: "published", words: [{ text: "cat" }, { text: "dog" }] });
     await db.update(chapters).set({ coverWordId: ch.words[1]!.id }).where(eq(chapters.id, ch.id));

@@ -6,6 +6,8 @@ import { AdminApiError } from "../src/admin/api.js";
 import { ChapterPage } from "../src/admin/ChapterPage.js";
 import { detail, fakeApi, word } from "./admin-fakes.js";
 
+const openverse = { source: "openverse" as const, license: "CC0", author: null, sourceUrl: null };
+
 afterEach(() => vi.restoreAllMocks());
 
 const complete = (over: Partial<AdminWord> = {}) =>
@@ -62,8 +64,12 @@ describe("chapter page", () => {
 
   test("shows the stored licence of the picture", async () => {
     setup([
-      complete({ id: 1, text: "a", image: { license: "CC BY 4.0", author: "Ala", sourceUrl: null } }),
-      complete({ id: 2, text: "b", image: { license: null, author: null, sourceUrl: null } }),
+      complete({
+        id: 1,
+        text: "a",
+        image: { source: "openverse", license: "CC BY 4.0", author: "Ala", sourceUrl: null },
+      }),
+      complete({ id: 2, text: "b", image: { source: "upload", license: null, author: null, sourceUrl: null } }),
     ]);
     expect(within(await row("a")).getByText("Licencja: CC BY 4.0 · autor: Ala")).toBeInTheDocument();
     expect(
@@ -97,8 +103,8 @@ describe("chapter page", () => {
 
   test("picks a candidate", async () => {
     const candidates = [
-      { id: 31, imageUrl: "/media/c1.webp", score: 9, reason: "wyraźny kot" },
-      { id: 32, imageUrl: "/media/c2.webp", score: 6, reason: null },
+      { id: 31, imageUrl: "/media/c1.webp", score: 9, reason: "wyraźny kot", ...openverse },
+      { id: 32, imageUrl: "/media/c2.webp", score: 6, reason: null, ...openverse },
     ];
     const { api } = setup([word({ id: 3, text: "cat", candidates })]);
     await userEvent.click(within(await row("cat")).getByRole("button", { name: /Propozycja 2/ }));

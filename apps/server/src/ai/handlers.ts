@@ -24,6 +24,8 @@ const AI_ATTRIBUTION = "Ilustracja wygenerowana przez AI (OpenAI)";
 const AI_REASON = "Wygenerowany przez AI";
 
 type WordRow = typeof words.$inferSelect;
+/** A word that has its English text: pictures and recordings are made only for those. */
+type EnglishWord = WordRow & { text: string };
 
 async function currentWord(db: Db, id: number): Promise<WordRow | undefined> {
   const [row] = await db.select().from(words).where(eq(words.id, id));
@@ -63,7 +65,7 @@ async function nextRank(db: Db, wordId: number): Promise<number> {
   return (last?.rank ?? -1) + 1;
 }
 
-async function findImages({ db, mediaDir, ai, images }: JobDeps, word: WordRow, meter: Meter): Promise<void> {
+async function findImages({ db, mediaDir, ai, images }: JobDeps, word: EnglishWord, meter: Meter): Promise<void> {
   const hits = await images.search(word.text);
   const scored = [];
   for (const hit of hits) {
@@ -110,7 +112,7 @@ async function findImages({ db, mediaDir, ai, images }: JobDeps, word: WordRow, 
   await offerImage(db, word.id, assetIds[0] as number, word.text);
 }
 
-async function generateImage({ db, mediaDir, ai }: JobDeps, word: WordRow, meter: Meter): Promise<void> {
+async function generateImage({ db, mediaDir, ai }: JobDeps, word: EnglishWord, meter: Meter): Promise<void> {
   const generated = await ai.generateImages({ word: word.text, hint: word.aiHint }, meter);
   const pics = [];
   for (const bytes of generated) pics.push(await processImage(bytes));
@@ -130,7 +132,7 @@ async function generateImage({ db, mediaDir, ai }: JobDeps, word: WordRow, meter
   if (assetIds.length > 0) await offerImage(db, word.id, assetIds[0] as number);
 }
 
-async function generateAudio({ db, mediaDir, ai }: JobDeps, word: WordRow, meter: Meter): Promise<void> {
+async function generateAudio({ db, mediaDir, ai }: JobDeps, word: EnglishWord, meter: Meter): Promise<void> {
   const text = word.text;
   const bytes = await ai.speak(text, meter);
   if (!isMp3(bytes)) throw new AiError("Nagranie nie jest plikiem MP3");
@@ -146,7 +148,11 @@ export async function runJob(deps: JobDeps, job: ClaimedJob, meter: Meter): Prom
   if (job.wordId === null) return;
   const word = await currentWord(deps.db, job.wordId);
   if (!word) return;
-  if (job.type === "find_images") await findImages(deps, word, meter);
-  else if (job.type === "generate_image") await generateImage(deps, word, meter);
-  else await generateAudio(deps, word, meter);
+  // Pictures and recordings wait for the English text; translation queues them once it has it.
+  const { text } = word;
+  if (text === null) return;
+  const english = { ...word, text };
+  if (job.type === "find_images") await findImages(deps, english, meter);
+  else if (job.type === "generate_image") await generateImage(deps, english, meter);
+  else if (job.type === "generate_audio") await generateAudio(deps, english, meter);
 }

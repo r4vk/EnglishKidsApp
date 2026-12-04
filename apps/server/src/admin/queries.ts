@@ -16,6 +16,7 @@ async function loadWords(db: Db, chapterIds: number[]) {
     .select({
       word: words,
       imageFile: image.fileName,
+      imageSource: image.source,
       license: image.license,
       author: image.author,
       sourceUrl: image.sourceUrl,
@@ -32,15 +33,22 @@ type WordRow = Awaited<ReturnType<typeof loadWords>>[number];
 async function loadCandidates(db: Db, wordIds: number[]) {
   if (wordIds.length === 0) return new Map<number, AdminWord["candidates"]>();
   const rows = await db
-    .select({ c: candidates, fileName: assets.fileName })
+    .select({
+      c: candidates,
+      fileName: assets.fileName,
+      source: assets.source,
+      license: assets.license,
+      author: assets.author,
+      sourceUrl: assets.sourceUrl,
+    })
     .from(candidates)
     .innerJoin(assets, eq(candidates.assetId, assets.id))
     .where(inArray(candidates.wordId, wordIds))
     .orderBy(asc(candidates.rank), asc(candidates.id));
   const byWord = new Map<number, AdminWord["candidates"]>();
-  for (const { c, fileName } of rows) {
+  for (const { c, fileName, ...info } of rows) {
     const list = byWord.get(c.wordId) ?? [];
-    list.push({ id: c.id, imageUrl: mediaUrl(fileName), score: c.score, reason: c.reason });
+    list.push({ id: c.id, imageUrl: mediaUrl(fileName), score: c.score, reason: c.reason, ...info });
     byWord.set(c.wordId, list);
   }
   return byWord;
@@ -52,12 +60,16 @@ function toAdminWord(r: WordRow, cands: AdminWord["candidates"] = [], jobs: Admi
     id: w.id,
     chapterId: w.chapterId,
     text: w.text,
+    textPl: w.textPl,
     aiHint: w.aiHint,
     status: w.status,
     sortOrder: w.sortOrder,
     imageUrl: r.imageFile ? mediaUrl(r.imageFile) : null,
     audioUrl: r.audioFile ? mediaUrl(r.audioFile) : null,
-    image: r.imageFile ? { license: r.license, author: r.author, sourceUrl: r.sourceUrl } : null,
+    image:
+      r.imageFile && r.imageSource
+        ? { source: r.imageSource, license: r.license, author: r.author, sourceUrl: r.sourceUrl }
+        : null,
     candidates: cands,
     jobs,
   };

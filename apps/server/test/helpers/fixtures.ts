@@ -21,7 +21,8 @@ export async function makeAsset(db: Db, kind: "image" | "audio", license: string
 }
 
 export interface WordSpec {
-  text: string;
+  text: string | null;
+  textPl?: string | null;
   approved?: boolean;
   image?: boolean;
   audio?: boolean;
@@ -45,6 +46,7 @@ export async function makeChapter(
       .values({
         chapterId: ch!.id,
         text: w.text,
+        textPl: w.textPl ?? null,
         status: w.approved === false ? "needs_review" : "approved",
         imageAssetId,
         audioAssetId,

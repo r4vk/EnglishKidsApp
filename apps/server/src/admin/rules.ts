@@ -31,11 +31,14 @@ export function pipelineStatus(w: {
   return wordStatus(w);
 }
 
-type WordLike = { status: string; imageAssetId: number | null; audioAssetId: number | null };
+type WordLike = { status: string; text: string | null; imageAssetId: number | null; audioAssetId: number | null };
 
-/** Children see a word only when it is approved and has both a picture and a recording (as in visibility.ts). */
+/**
+ * Children see a word only when it is approved, has its English text and both a picture and a recording
+ * (as in visibility.ts).
+ */
 export function isVisible(w: WordLike): boolean {
-  return w.status === "approved" && w.imageAssetId !== null && w.audioAssetId !== null;
+  return w.status === "approved" && w.text !== null && w.imageAssetId !== null && w.audioAssetId !== null;
 }
 
 export const MIN_VISIBLE_WORDS = 2;

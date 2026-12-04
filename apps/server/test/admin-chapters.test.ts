@@ -147,7 +147,7 @@ describe("admin chapters", () => {
       ["cat", "approved", true, true],
       ["dog", "approved", true, false],
     ]);
-    expect(detail.words[0]?.image).toEqual({ license: "CC0", author: "Test Author", sourceUrl: null });
+    expect(detail.words[0]?.image).toEqual({ source: "seed", license: "CC0", author: "Test Author", sourceUrl: null });
   });
 
   it("deletes a chapter with its words", async () => {
