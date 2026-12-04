@@ -1,7 +1,7 @@
-import type { BundleChapter } from "@ek/shared";
+import type { BundleChapter, PublicWord } from "@ek/shared";
 import { useEffect } from "react";
 import { usePlayer } from "../audio/AudioProvider.js";
-import { prefetchChapter } from "../content.js";
+import { prefetchWords } from "../content.js";
 import { EXERCISE_KINDS, type ExerciseKind, KIND_INFO } from "../engine/kinds.js";
 import type { Progress } from "../progress.js";
 import { Frame } from "../ui/Frame.js";
@@ -22,19 +22,22 @@ export const KIND_LABEL: Record<ExerciseKind, string> = {
 
 export function ExercisesScreen({
   chapter,
+  reserve,
   progress,
   onBack,
   onPick,
 }: {
   chapter: BundleChapter;
+  /** Distractors from other chapters this chapter may show; fetched together with it. */
+  reserve: readonly PublicWord[];
   progress: Progress;
   onBack: () => void;
   onPick: (kind: ExerciseKind) => void;
 }) {
   const player = usePlayer();
   useEffect(() => {
-    void prefetchChapter(chapter, player);
-  }, [chapter, player]);
+    void prefetchWords([...chapter.words, ...reserve], player);
+  }, [chapter, reserve, player]);
   const done = progress[String(chapter.id)] ?? [];
 
   return (

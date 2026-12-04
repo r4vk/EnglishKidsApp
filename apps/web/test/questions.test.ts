@@ -1,6 +1,13 @@
 import { expect, test } from "vitest";
 import { EXERCISE_KINDS, KIND_INFO } from "../src/engine/kinds.js";
-import { buildChoice, buildMatchRound, buildYesNo, pickDistractors, poolFor } from "../src/engine/questions.js";
+import {
+  buildChoice,
+  buildMatchRound,
+  buildYesNo,
+  pickDistractors,
+  pickReserve,
+  poolFor,
+} from "../src/engine/questions.js";
 import { bundle, chapter, word } from "./words.js";
 
 const rng = () => 0;
@@ -106,4 +113,19 @@ test("match columns hold the same words", () => {
   expect(r.pairs).toEqual(animals);
   expect([...r.left].map((w) => w.id).sort()).toEqual([1, 2, 3, 4]);
   expect([...r.right].map((w) => w.id).sort()).toEqual([1, 2, 3, 4]);
+});
+
+test("reserve comes from other chapters with distinct texts and images", () => {
+  const r = pickReserve(content, 2, Math.random, 6);
+  expect(r.map((w) => w.id).sort()).toEqual([1, 2, 3, 4]);
+});
+
+test("reserve is capped and skips words that look like the chapter's", () => {
+  const b = bundle(
+    chapter(1, [word(1, "cat"), word(2, "dog")]),
+    chapter(2, [word(3, "Cat"), word(4, "pig", "/media/2.svg"), word(5, "cow"), word(6, "hen"), word(7, "fox")]),
+  );
+  const r = pickReserve(b, 1, () => 0, 2);
+  expect(r).toHaveLength(2);
+  expect(r.map((w) => w.id).some((id) => id === 3 || id === 4)).toBe(false);
 });

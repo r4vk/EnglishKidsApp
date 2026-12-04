@@ -1,11 +1,11 @@
-import type { BundleChapter, ContentBundle, PublicWord } from "@ek/shared";
+import type { BundleChapter, PublicWord } from "@ek/shared";
 import { type ComponentType, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePlayer } from "../audio/AudioProvider.js";
 import { PROMPTS } from "../audio/prompts.js";
 import { sfx } from "../audio/sfx.js";
 import { type ExerciseKind, KIND_INFO, type KindInfo } from "../engine/kinds.js";
 import { completeRound, createModule, isDone, markWrong, nextRound } from "../engine/module.js";
-import { poolFor } from "../engine/questions.js";
+import type { WordPool } from "../engine/questions.js";
 import type { Rng } from "../engine/random.js";
 import type { ProgressStore } from "../progress.js";
 import { Frame } from "../ui/Frame.js";
@@ -25,7 +25,8 @@ const MECHANICS: Record<KindInfo["mechanic"], ComponentType<ExerciseProps>> = {
 type Props = {
   chapter: BundleChapter;
   kind: ExerciseKind;
-  bundle: ContentBundle;
+  /** Prefetched words from other chapters; the only source of outside distractors. */
+  reserve: readonly PublicWord[];
   progress: ProgressStore;
   onDone: () => void;
   onBack: () => void;
@@ -33,7 +34,7 @@ type Props = {
 };
 
 /** Runs one module: the queue and the 100% rule (spec 6.2), the instruction, feedback sounds and the star. */
-export function ModuleRunner({ chapter, kind, bundle, progress, onDone, onBack, rng = Math.random }: Props) {
+export function ModuleRunner({ chapter, kind, reserve, progress, onDone, onBack, rng = Math.random }: Props) {
   const info = KIND_INFO[kind];
   const player = usePlayer();
   const narrow = useNarrow();
@@ -48,7 +49,7 @@ export function ModuleRunner({ chapter, kind, bundle, progress, onDone, onBack, 
   const finished = useRef(false);
 
   const byId = useMemo(() => new Map(chapter.words.map((w) => [w.id, w])), [chapter]);
-  const pool = useMemo(() => poolFor(bundle, chapter.id), [bundle, chapter.id]);
+  const pool = useMemo<WordPool>(() => ({ chapter: chapter.words, others: reserve }), [chapter, reserve]);
   const size = info.mechanic === "match" ? (narrow ? 3 : 4) : 1;
   const roundIds = nextRound(state, size);
   const round = roundIds.map((id) => byId.get(id)).filter((w): w is PublicWord => !!w);

@@ -15,6 +15,25 @@ export function poolFor(bundle: ContentBundle, chapterId: number): WordPool {
 const norm = (text: string) => text.trim().toLowerCase();
 
 /**
+ * A fixed handful of words from other chapters, chosen when a chapter is opened. Distractors that a small chapter
+ * lacks come only from here, so they can be fetched ahead with the chapter (spec 6.5: no requests mid-exercise).
+ */
+export function pickReserve(bundle: ContentBundle, chapterId: number, rng: Rng, size = 6): PublicWord[] {
+  const own = bundle.chapters.find((c) => c.id === chapterId)?.words ?? [];
+  const texts = new Set(own.map((w) => norm(w.text)));
+  const images = new Set(own.map((w) => w.imageUrl));
+  const picked: PublicWord[] = [];
+  for (const w of shuffle(poolFor(bundle, chapterId).others, rng)) {
+    if (picked.length >= size) break;
+    if (texts.has(norm(w.text)) || images.has(w.imageUrl)) continue;
+    texts.add(norm(w.text));
+    images.add(w.imageUrl);
+    picked.push(w);
+  }
+  return picked;
+}
+
+/**
  * Wrong answers: same chapter first, then other chapters. Never a word that looks or reads like the target
  * (same text or same picture) or like another distractor, so there is always exactly one right answer.
  */

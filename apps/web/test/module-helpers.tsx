@@ -1,3 +1,4 @@
+import type { PublicWord } from "@ek/shared";
 import { act, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
@@ -15,7 +16,12 @@ export const content = bundle(
   chapter(3, [word(10, "red"), word(11, "blue"), word(12, "green"), word(13, "pink")]),
 );
 
-export function renderModule(kind: ExerciseKind, chapterId = 1, rng: () => number = () => 0) {
+export function renderModule(
+  kind: ExerciseKind,
+  chapterId = 1,
+  rng: () => number = () => 0,
+  reserve: PublicWord[] = content.chapters.filter((c) => c.id !== chapterId).flatMap((c) => c.words),
+) {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const player = fakePlayer();
   const progress = createProgressStore(null);
@@ -27,7 +33,7 @@ export function renderModule(kind: ExerciseKind, chapterId = 1, rng: () => numbe
       <ModuleRunner
         chapter={ch}
         kind={kind}
-        bundle={content}
+        reserve={reserve}
         progress={progress}
         onDone={onDone}
         onBack={onBack}

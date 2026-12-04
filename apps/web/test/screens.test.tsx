@@ -113,3 +113,11 @@ test("no visible Polish text on child screens", async () => {
   await screen.findAllByTestId("exercise-card");
   expect(visible().replace(/abc/g, "")).toMatch(allowed);
 });
+
+test("opening a small chapter also prefetches distractors from other chapters", async () => {
+  const { player, user } = setup();
+  await user.click(await screen.findByRole("button", { name: "Start" }));
+  await user.click(await screen.findByRole("button", { name: "Rozdział 2" }));
+  await vi.waitFor(() => expect(player.load).toHaveBeenCalledWith("/media/1.mp3"));
+  expect(player.load).toHaveBeenCalledWith("/media/6.mp3");
+});

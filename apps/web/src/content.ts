@@ -1,4 +1,4 @@
-import { type BundleChapter, ContentBundle } from "@ek/shared";
+import { ContentBundle, type PublicWord } from "@ek/shared";
 import { useCallback, useEffect, useState } from "react";
 import type { Player } from "./audio/player.js";
 
@@ -32,9 +32,7 @@ export function useContent(): ContentState {
   return state;
 }
 
-/** Warms every picture (service worker cache) and decodes every pronunciation of the chapter (spec 6.5). */
-export async function prefetchChapter(chapter: BundleChapter, player: Player): Promise<void> {
-  await Promise.allSettled(
-    chapter.words.flatMap((w) => [fetch(w.imageUrl).then((r) => r.blob()), player.load(w.audioUrl)]),
-  );
+/** Warms every picture (service worker cache) and decodes every pronunciation the chapter can show (spec 6.5). */
+export async function prefetchWords(words: readonly PublicWord[], player: Player): Promise<void> {
+  await Promise.allSettled(words.flatMap((w) => [fetch(w.imageUrl).then((r) => r.blob()), player.load(w.audioUrl)]));
 }

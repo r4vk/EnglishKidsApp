@@ -2,6 +2,7 @@ import { screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { PROMPTS } from "../src/audio/prompts.js";
 import { option, renderModule, settle, stimulusId, wrongOption } from "./module-helpers.js";
+import { word } from "./words.js";
 
 afterEach(() => vi.useRealTimers());
 
@@ -108,4 +109,11 @@ test("img-snd: speaker plays, check mark answers", async () => {
   await user.click(option(1));
   await settle();
   expect(onDone).toHaveBeenCalled();
+});
+
+test("distractors come only from the chapter and its prefetched reserve", async () => {
+  renderModule("snd-img", 1, () => 0, [word(5, "apple")]);
+  await settle();
+  const ids = [...document.querySelectorAll<HTMLElement>("[data-option]")].map((e) => Number(e.dataset.wordId));
+  expect(ids.sort()).toEqual([1, 2, 5]);
 });

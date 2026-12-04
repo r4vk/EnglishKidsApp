@@ -1,7 +1,8 @@
-import { useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { AudioProvider, usePlayer } from "./audio/AudioProvider.js";
 import type { Player } from "./audio/player.js";
 import { useContent } from "./content.js";
+import { pickReserve } from "./engine/questions.js";
 import { ModuleRunner } from "./exercises/ModuleRunner.js";
 import { useNav } from "./nav.js";
 import { browserProgressStore, type ProgressStore } from "./progress.js";
@@ -27,6 +28,13 @@ function Child({ store }: { store: ProgressStore }) {
   const [screen, open, back] = useNav();
   const player = usePlayer();
   const progress = useSyncExternalStore(store.subscribe, store.get);
+  const ready = content.status === "ready" ? content.bundle : null;
+  const openChapterId = "chapterId" in screen ? screen.chapterId : null;
+  // Stays the same while the child moves between the menu, a module and the reward of one chapter.
+  const reserve = useMemo(
+    () => (ready && openChapterId !== null ? pickReserve(ready, openChapterId, Math.random) : []),
+    [ready, openChapterId],
+  );
 
   if (content.status === "loading") return <div className="screen" />;
   if (content.status === "error") return <ErrorScreen retry={content.retry} />;
@@ -68,6 +76,7 @@ function Child({ store }: { store: ProgressStore }) {
       return (
         <ExercisesScreen
           chapter={chapter}
+          reserve={reserve}
           progress={progress}
           onBack={back}
           onPick={(kind) => open({ name: "module", chapterId: chapter.id, kind })}
@@ -82,7 +91,7 @@ function Child({ store }: { store: ProgressStore }) {
         <ModuleRunner
           chapter={chapter}
           kind={kind}
-          bundle={bundle}
+          reserve={reserve}
           progress={store}
           onBack={back}
           onDone={() => open({ name: "done", chapterId: chapter.id, kind })}
