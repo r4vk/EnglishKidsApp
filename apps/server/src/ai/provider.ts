@@ -22,6 +22,8 @@ export interface AiProvider {
   generateImages(input: { word: string; hint: string | null }, meter: Meter): Promise<Uint8Array[]>;
   /** The word spoken in British English, as MP3. */
   speak(text: string, meter: Meter): Promise<Uint8Array>;
+  /** The word in the other language: Polish → British English, or English → Polish. Raw answer; the job checks it. */
+  translate(input: { text: string; from: "pl" | "en" }, meter: Meter): Promise<string>;
 }
 
 /** A failure the admin can read; it ends up as the job's error. */

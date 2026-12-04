@@ -4,12 +4,12 @@ import { join } from "node:path";
 import { asc, eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { type JobDeps, runJob } from "../src/ai/handlers.js";
+import { type JobDeps, meaningHint, runJob } from "../src/ai/handlers.js";
 import type { ImageHit, ImageSource } from "../src/ai/image-source.js";
-import type { AiProvider, Meter } from "../src/ai/provider.js";
+import { AiError, type AiProvider, type Meter } from "../src/ai/provider.js";
 import { enqueue } from "../src/ai/queue.js";
 import type { Db } from "../src/db/client.js";
-import { assets, candidates, jobs, words } from "../src/db/schema.js";
+import { assets, candidates, chapters, jobs, words } from "../src/db/schema.js";
 import { useTestDb } from "./helpers/db.js";
 import { makeChapter } from "./helpers/fixtures.js";
 
@@ -44,8 +44,12 @@ const hit = (title: string, extra: Partial<ImageHit> = {}): ImageHit => ({
   ...extra,
 });
 
-/** Scores come from the title: "s7" scores 7. "broken" cannot be downloaded. */
-function fakes(titles: string[], costPerCall = 0.01) {
+/**
+ * Scores come from the title: "s7" scores 7. "broken" cannot be downloaded.
+ * Translation answers `translations[text]`, else "<text>-en"/"<text>-pl".
+ */
+function fakes(titles: string[], costPerCall = 0.01, translations: Record<string, string> = {}) {
+  const hints: (string | null)[] = [];
   let shade = 0;
   const images: ImageSource = {
     async search() {
@@ -57,8 +61,9 @@ function fakes(titles: string[], costPerCall = 0.01) {
     },
   };
   const ai: AiProvider = {
-    async scoreImage({ title }, meter) {
+    async scoreImage({ title, hint }, meter) {
       meter.usd += costPerCall;
+      hints.push(hint);
       return { score: Number(title.replace(/\D/g, "")) || 0, reason: `ocena ${title}` };
     },
     async generateImages(_input, meter) {
@@ -69,16 +74,23 @@ function fakes(titles: string[], costPerCall = 0.01) {
       meter.usd += costPerCall;
       return new Uint8Array([0xff, 0xfb, ...new TextEncoder().encode(text)]);
     },
+    async translate({ text, from }, meter) {
+      meter.usd += costPerCall;
+      return translations[text] ?? `${text}-${from === "pl" ? "en" : "pl"}`;
+    },
   };
-  return { images, ai };
+  return { images, ai, hints };
 }
 
-async function wordWith(opts: { approved?: boolean; image?: boolean; audio?: boolean; text?: string } = {}) {
+async function wordWith(
+  opts: { approved?: boolean; image?: boolean; audio?: boolean; text?: string | null; textPl?: string } = {},
+) {
   const ch = await makeChapter(db, {
     number: 1,
     words: [
       {
-        text: opts.text ?? "apple",
+        text: opts.text === undefined ? "apple" : opts.text,
+        textPl: opts.textPl ?? null,
         approved: opts.approved ?? false,
         image: opts.image ?? false,
         audio: opts.audio ?? false,
@@ -90,7 +102,7 @@ async function wordWith(opts: { approved?: boolean; image?: boolean; audio?: boo
 
 async function run(
   deps: Omit<JobDeps, "db" | "mediaDir">,
-  type: "find_images" | "generate_image" | "generate_audio",
+  type: "find_images" | "generate_image" | "generate_audio" | "translate",
   wordId: number | null,
   meter: Meter = { usd: 0 },
 ) {
@@ -252,5 +264,91 @@ describe("generate_image and generate_audio", () => {
     const w = await wordWith();
     const meter = await run(fakes(["s7", "s8", "s9"], 0.02), "find_images", w.id, { usd: 0.5 });
     expect(meter.usd).toBeCloseTo(0.56, 6);
+  });
+});
+
+const queuedTypes = async (wordId: number) =>
+  (await db.select({ type: jobs.type }).from(jobs).where(eq(jobs.wordId, wordId))).map((j) => j.type).sort();
+
+describe("translate", () => {
+  it("translate PL→EN fills text and queues find_images and generate_audio", async () => {
+    const w = await wordWith({ text: null, textPl: "kot" });
+    const meter = await run(fakes([], 0.01, { kot: "cat" }), "translate", w.id);
+    expect(await wordRow(w.id)).toMatchObject({ text: "cat", textPl: "kot" });
+    expect(await queuedTypes(w.id)).toEqual(["find_images", "generate_audio"]);
+    expect(meter.usd).toBeCloseTo(0.01);
+  });
+
+  it("translate EN→PL fills text_pl and queues nothing", async () => {
+    const w = await wordWith({ text: "cat" });
+    await run(fakes([], 0.01, { cat: "kot" }), "translate", w.id);
+    expect(await wordRow(w.id)).toMatchObject({ text: "cat", textPl: "kot" });
+    expect(await queuedTypes(w.id)).toEqual([]);
+  });
+
+  it("translate result is dropped when the admin changed text_pl meanwhile", async () => {
+    const w = await wordWith({ text: null, textPl: "kot" });
+    const slow = fakes([]);
+    const translate = slow.ai.translate;
+    slow.ai.translate = async (input, meter) => {
+      await db.update(words).set({ textPl: "pies" }).where(eq(words.id, w.id));
+      return translate(input, meter);
+    };
+    await run(slow, "translate", w.id);
+    expect(await wordRow(w.id)).toMatchObject({ text: null, textPl: "pies" });
+    expect(await queuedTypes(w.id)).toEqual([]);
+  });
+
+  it("translate result is dropped when the admin typed English meanwhile", async () => {
+    const w = await wordWith({ text: null, textPl: "kot" });
+    const slow = fakes([]);
+    const translate = slow.ai.translate;
+    slow.ai.translate = async (input, meter) => {
+      await db.update(words).set({ text: "kitten" }).where(eq(words.id, w.id));
+      return translate(input, meter);
+    };
+    await run(slow, "translate", w.id);
+    expect((await wordRow(w.id)).text).toBe("kitten");
+    expect(await queuedTypes(w.id)).toEqual([]);
+  });
+
+  it("translate rejects an empty, multi-line or over-40-character answer with AiError", async () => {
+    for (const bad of ["  ", "cat\ndog", "x".repeat(41)]) {
+      const w = await wordWith({ text: null, textPl: `kot${bad.length}` });
+      await expect(run(fakes([], 0, { [`kot${bad.length}`]: bad }), "translate", w.id)).rejects.toThrow(AiError);
+      expect((await wordRow(w.id)).text).toBeNull();
+      await db.delete(words).where(eq(words.id, w.id));
+      await db.delete(chapters);
+    }
+  });
+
+  it("translate does nothing when both languages are already there", async () => {
+    const w = await wordWith({ text: "cat", textPl: "kot" });
+    const meter = await run(fakes([], 0.01), "translate", w.id);
+    expect(meter.usd).toBe(0);
+    expect(await wordRow(w.id)).toMatchObject({ text: "cat", textPl: "kot" });
+  });
+
+  it("find_images, generate_image and generate_audio do nothing for a word without English text", async () => {
+    const w = await wordWith({ text: null, textPl: "kot" });
+    for (const type of ["find_images", "generate_image", "generate_audio"] as const) {
+      const meter = await run(fakes(["s9"], 0.01), type, w.id);
+      expect(meter.usd).toBe(0);
+    }
+    expect(await wordRow(w.id)).toMatchObject({ imageAssetId: null, audioAssetId: null });
+  });
+
+  it("find_images passes the Polish word as meaning hint to scoreImage", async () => {
+    const w = await wordWith({ text: "bat", textPl: "nietoperz" });
+    const f = fakes(["s9"]);
+    await run(f, "find_images", w.id);
+    expect(f.hints).toEqual(["po polsku: nietoperz"]);
+  });
+
+  it("meaningHint joins Polish and the admin's hint", () => {
+    expect(meaningHint({ textPl: "nietoperz", aiHint: "zwierzę" })).toBe("po polsku: nietoperz; zwierzę");
+    expect(meaningHint({ textPl: "nietoperz", aiHint: null })).toBe("po polsku: nietoperz");
+    expect(meaningHint({ textPl: null, aiHint: "zwierzę" })).toBe("zwierzę");
+    expect(meaningHint({ textPl: null, aiHint: null })).toBeNull();
   });
 });

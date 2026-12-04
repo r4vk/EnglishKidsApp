@@ -22,6 +22,22 @@ const SCORE_SCHEMA = {
   additionalProperties: false,
 };
 
+const TRANSLATION_SCHEMA = {
+  type: "object",
+  properties: { translation: { type: "string" } },
+  required: ["translation"],
+  additionalProperties: false,
+};
+
+const translatePrompt = (text: string, from: "pl" | "en") =>
+  from === "pl"
+    ? "Translate this Polish word from a first-grade English lesson into British English. Give the single word or " +
+      "short phrase a six-year-old would learn, lowercase, with no article (no a/an/the), nothing else. " +
+      `Polish: "${text}". Answer as JSON: {"translation": string}.`
+    : "Translate this British English word from a first-grade English lesson into Polish. Give the single word or " +
+      "short phrase a Polish six-year-old would use, lowercase, nothing else. " +
+      `English: "${text}". Answer as JSON: {"translation": string}.`;
+
 const SPEAK_INSTRUCTIONS =
   "Speak in a clear, friendly British English accent, slowly and warmly, for a six-year-old learning English. " +
   "Say only the given word or phrase, nothing else.";
@@ -91,6 +107,30 @@ export function openaiProvider(opts: { apiKey: string; config: OpenAiConfig; fet
       }
       if (typeof parsed.score !== "number" || !Number.isFinite(parsed.score)) throw unexpected();
       return { score: clampScore(parsed.score), reason: typeof parsed.reason === "string" ? parsed.reason : "" };
+    },
+
+    async translate({ text, from }, meter) {
+      const res = await post("/chat/completions", {
+        model: config.visionModel,
+        response_format: {
+          type: "json_schema",
+          json_schema: { name: "translation", strict: true, schema: TRANSLATION_SCHEMA },
+        },
+        messages: [{ role: "user", content: translatePrompt(text, from) }],
+      });
+      const data = (await res.json()) as {
+        choices?: { message?: { content?: string } }[];
+        usage?: { prompt_tokens?: number; completion_tokens?: number };
+      };
+      chargeTokens(meter, config.visionModel, data.usage);
+      let parsed: { translation?: unknown };
+      try {
+        parsed = JSON.parse(data.choices?.[0]?.message?.content ?? "");
+      } catch {
+        throw unexpected();
+      }
+      if (typeof parsed.translation !== "string") throw unexpected();
+      return parsed.translation.trim().toLowerCase();
     },
 
     async generateImages({ word, hint }, meter) {

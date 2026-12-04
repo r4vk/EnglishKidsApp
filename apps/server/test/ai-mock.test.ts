@@ -23,4 +23,12 @@ describe("mock AI provider", () => {
     expect(Buffer.from(await ai.speak("cat", { usd: 0 })).equals(seed)).toBe(true);
     expect((await ai.speak("kiwi", { usd: 0 })).length).toBeGreaterThan(0);
   });
+
+  it("mock translate is deterministic", async () => {
+    expect(await ai.translate({ text: "kot", from: "pl" }, { usd: 0 })).toBe("cat");
+    expect(await ai.translate({ text: "piórnik", from: "pl" }, { usd: 0 })).toBe("pencil case");
+    expect(await ai.translate({ text: "dog", from: "en" }, { usd: 0 })).toBe("pies");
+    expect(await ai.translate({ text: "krzesło", from: "pl" }, { usd: 0 })).toBe("krzesło-en");
+    expect(await ai.translate({ text: "chair", from: "en" }, { usd: 0 })).toBe("chair-pl");
+  });
 });

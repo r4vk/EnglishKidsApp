@@ -13,6 +13,19 @@ const shape = (fill: string, stroke: string) =>
       `<circle cx="256" cy="256" r="180" fill="${fill}" stroke="${stroke}" stroke-width="16"/></svg>`,
   );
 
+/** A few words both ways, so dev and E2E show real-looking translations. */
+const DICTIONARY: Record<string, string> = {
+  kot: "cat",
+  pies: "dog",
+  jabłko: "apple",
+  ryba: "fish",
+  ptak: "bird",
+  banan: "banana",
+  pomarańcza: "orange",
+  piórnik: "pencil case",
+};
+const REVERSE = Object.fromEntries(Object.entries(DICTIONARY).map(([pl, en]) => [en, pl]));
+
 /** Deterministic and offline: dev, CI and E2E run the whole pipeline without OpenAI. Costs nothing. */
 export function mockProvider(): AiProvider {
   return {
@@ -24,6 +37,10 @@ export function mockProvider(): AiProvider {
     },
     async generateImages() {
       return [shape("#f6c945", "#c9971c"), shape("#7cc6f2", "#2f86c0")];
+    },
+    async translate({ text, from }) {
+      const known = (from === "pl" ? DICTIONARY : REVERSE)[text.toLowerCase()];
+      return known ?? `${text}-${from === "pl" ? "en" : "pl"}`;
     },
     async speak(text) {
       const own = `${seedDir}${text.toLowerCase()}.mp3`;

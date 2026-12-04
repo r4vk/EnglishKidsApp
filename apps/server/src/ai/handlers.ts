@@ -1,4 +1,4 @@
-import { and, eq, inArray, max, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, max, ne } from "drizzle-orm";
 import { isMp3, processImage, upsertAsset } from "../admin/uploads.js";
 import type { Db } from "../db/client.js";
 import { assets, candidates, words } from "../db/schema.js";
@@ -24,6 +24,14 @@ const AI_ATTRIBUTION = "Ilustracja wygenerowana przez AI (OpenAI)";
 const AI_REASON = "Wygenerowany przez AI";
 
 type WordRow = typeof words.$inferSelect;
+
+export const TRANSLATION_MAX = 40;
+
+/** What the AI gets besides the English word, so it picks the right meaning ("bat" as nietoperz, not a club). */
+export function meaningHint(w: { textPl: string | null; aiHint: string | null }): string | null {
+  const parts = [w.textPl ? `po polsku: ${w.textPl}` : null, w.aiHint].filter((p): p is string => !!p);
+  return parts.length > 0 ? parts.join("; ") : null;
+}
 /** A word that has its English text: pictures and recordings are made only for those. */
 type EnglishWord = WordRow & { text: string };
 
@@ -76,7 +84,7 @@ async function findImages({ db, mediaDir, ai, images }: JobDeps, word: EnglishWo
       continue; // one bad result (404, not a picture, too big) does not spoil the search
     }
     const { score, reason } = await ai.scoreImage(
-      { word: word.text, hint: word.aiHint, title: hit.title, image: pic.webp, mime: "image/webp" },
+      { word: word.text, hint: meaningHint(word), title: hit.title, image: pic.webp, mime: "image/webp" },
       meter,
     );
     scored.push({ hit, pic, score, reason });
@@ -113,7 +121,7 @@ async function findImages({ db, mediaDir, ai, images }: JobDeps, word: EnglishWo
 }
 
 async function generateImage({ db, mediaDir, ai }: JobDeps, word: EnglishWord, meter: Meter): Promise<void> {
-  const generated = await ai.generateImages({ word: word.text, hint: word.aiHint }, meter);
+  const generated = await ai.generateImages({ word: word.text, hint: meaningHint(word) }, meter);
   const pics = [];
   for (const bytes of generated) pics.push(await processImage(bytes));
   let rank = await nextRank(db, word.id);
@@ -144,10 +152,39 @@ async function generateAudio({ db, mediaDir, ai }: JobDeps, word: EnglishWord, m
     await setWordAssets(db, word.id, { audioAssetId: assetId }, { onlyIfNotApproved: true });
 }
 
+/**
+ * Fills in the missing language. The write is conditional on the word as it was read, so an edit made while the AI
+ * was thinking wins. A word that just got its English goes on to its picture and recording.
+ */
+async function translate({ db, ai }: JobDeps, word: WordRow, meter: Meter): Promise<void> {
+  const from = word.text === null ? "pl" : word.textPl === null ? "en" : null;
+  if (from === null) return;
+  const source = (from === "pl" ? word.textPl : word.text) as string;
+  const answer = (await ai.translate({ text: source, from }, meter)).trim();
+  if (answer === "" || answer.length > TRANSLATION_MAX || /[\r\n]/.test(answer))
+    throw new AiError(`Nieprawidłowe tłumaczenie: „${answer.slice(0, 60)}”`);
+  if (from === "pl") {
+    const updated = await db
+      .update(words)
+      .set({ text: answer })
+      .where(and(eq(words.id, word.id), isNull(words.text), eq(words.textPl, source)))
+      .returning({ id: words.id });
+    if (updated.length === 0) return;
+    await enqueue(db, "find_images", word.id);
+    await enqueue(db, "generate_audio", word.id);
+  } else {
+    await db
+      .update(words)
+      .set({ textPl: answer })
+      .where(and(eq(words.id, word.id), isNull(words.textPl), eq(words.text, source)));
+  }
+}
+
 export async function runJob(deps: JobDeps, job: ClaimedJob, meter: Meter): Promise<void> {
   if (job.wordId === null) return;
   const word = await currentWord(deps.db, job.wordId);
   if (!word) return;
+  if (job.type === "translate") return translate(deps, word, meter);
   // Pictures and recordings wait for the English text; translation queues them once it has it.
   const { text } = word;
   if (text === null) return;

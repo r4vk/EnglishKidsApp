@@ -47,6 +47,37 @@ describe("OpenAI provider", () => {
     await expect(provider(f).scoreImage(scoreInput, { usd: 0 })).rejects.toThrow(AiError);
   });
 
+  it("translate posts a chat completion with a JSON schema and charges tokens", async () => {
+    const f = fakeFetch([[`${API}/chat/completions`, chatReply('{"translation":"  Pencil Case "}')]]);
+    const meter: Meter = { usd: 0 };
+    expect(await provider(f).translate({ text: "piórnik", from: "pl" }, meter)).toBe("pencil case");
+    const body = f.calls[0]!.body as {
+      model: string;
+      response_format: { type: string; json_schema: { schema: { required: string[] } } };
+      messages: unknown;
+    };
+    expect(body.model).toBe("gpt-5-mini");
+    expect(body.response_format.type).toBe("json_schema");
+    expect(body.response_format.json_schema.schema.required).toEqual(["translation"]);
+    const prompt = JSON.stringify(body.messages);
+    expect(prompt).toContain("Polish");
+    expect(prompt).toContain("British English");
+    expect(prompt).toContain("piórnik");
+    expect(prompt).toMatch(/no article/i);
+    expect(meter.usd).toBeCloseTo(0.00045, 6);
+  });
+
+  it("translate English to Polish asks for Polish", async () => {
+    const f = fakeFetch([[`${API}/chat/completions`, chatReply('{"translation":"kot"}')]]);
+    expect(await provider(f).translate({ text: "cat", from: "en" }, { usd: 0 })).toBe("kot");
+    expect(JSON.stringify((f.calls[0]!.body as { messages: unknown }).messages)).toContain("into Polish");
+  });
+
+  it("a translate reply without a translation is an AiError", async () => {
+    const f = fakeFetch([[`${API}/chat/completions`, chatReply("sorry")]]);
+    await expect(provider(f).translate({ text: "kot", from: "pl" }, { usd: 0 })).rejects.toThrow(AiError);
+  });
+
   it("an HTTP error becomes an AiError with the API message", async () => {
     const f = fakeFetch([[`${API}/chat/completions`, json({ error: { message: "Rate limit" } }, 429)]]);
     await expect(provider(f).scoreImage(scoreInput, { usd: 0 })).rejects.toThrow("OpenAI 429: Rate limit");
