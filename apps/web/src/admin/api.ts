@@ -7,6 +7,7 @@ import {
   type ChapterCreate,
   type ChapterUpdate,
   type WordCreate,
+  type WordRowInput,
   type WordUpdate,
 } from "@ek/shared";
 import { z } from "zod";
@@ -113,6 +114,9 @@ export function adminApi(
       call("POST", `/chapters/${id}/status`, AdminChapterSummary, { status }),
     deleteChapter: (id: number) => call("DELETE", `/chapters/${id}`, NoBody),
     addWord: (chapterId: number, body: WordCreate) => call("POST", `/chapters/${chapterId}/words`, AdminWord, body),
+    /** The admin's word table, saved as one list; the AI starts on every word in the background. */
+    addWords: (chapterId: number, rows: WordRowInput[]) =>
+      call("POST", `/chapters/${chapterId}/words/batch`, AdminChapterDetail, { rows }),
     updateWord: (id: number, body: WordUpdate) => call("PATCH", `/words/${id}`, AdminWord, body),
     moveWord: (id: number, direction: "up" | "down") =>
       call("POST", `/words/${id}/move`, AdminWord.array(), { direction }),

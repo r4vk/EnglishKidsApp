@@ -147,11 +147,5 @@ export const WordUpdate = z.object({
 });
 export type WordUpdate = z.input<typeof WordUpdate>;
 
-export const ChapterApprove = z.object({ wordIds: z.array(z.number().int()).min(1).max(200) });
-export type ChapterApprove = z.infer<typeof ChapterApprove>;
-
-export const ChapterApproveResult = z.object({ approved: z.number().int(), chapter: AdminChapterDetail });
-export type ChapterApproveResult = z.infer<typeof ChapterApproveResult>;
-
 export const WordMove = z.object({ direction: z.enum(["up", "down"]) });
 export type WordMove = z.infer<typeof WordMove>;

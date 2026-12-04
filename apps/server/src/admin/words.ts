@@ -1,15 +1,38 @@
-import { type JobType, WordCreate, WordMove, WordUpdate } from "@ek/shared";
+import { type JobType, WordBatch, WordCreate, WordMove, WordUpdate } from "@ek/shared";
 import { and, asc, eq, max } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { enqueue, refreshWordStatus, wordJobs } from "../ai/queue.js";
 import type { Db } from "../db/client.js";
-import { candidates, chapters, words } from "../db/schema.js";
+import { candidates, chapters, jobs, words } from "../db/schema.js";
 import { setWordAssets, wordOr404, wordRow } from "../word-assets.js";
 import type { AdminEnv } from "./auth.js";
 import { HttpError, idParam, jsonBody, notFound } from "./http.js";
 import { adminChapterDetail } from "./queries.js";
 import type { AdminDeps } from "./routes.js";
 import { wordStatus } from "./rules.js";
+
+/**
+ * What the AI has to do for a word: a word typed in Polish waits for its English, which then queues the picture and
+ * recording (handlers.ts); a word in English gets them at once and its Polish on the side.
+ */
+export function wordJobsFor(row: { text: string | null; textPl: string | null }): JobType[] {
+  if (row.text === null) return ["translate"];
+  const media: JobType[] = ["find_images", "generate_audio"];
+  return row.textPl === null ? [...media, "translate"] : media;
+}
+
+async function nextSortOrder(db: Pick<Db, "select">, chapterId: number): Promise<number> {
+  const [last] = await db
+    .select({ max: max(words.sortOrder) })
+    .from(words)
+    .where(eq(words.chapterId, chapterId));
+  return last?.max === null || last?.max === undefined ? 0 : last.max + 1;
+}
+
+async function chapterOr404(db: Db, chapterId: number): Promise<void> {
+  const [ch] = await db.select({ id: chapters.id }).from(chapters).where(eq(chapters.id, chapterId));
+  if (!ch) throw notFound();
+}
 
 async function startJobs(db: Db, wordId: number, types: JobType[]): Promise<void> {
   for (const type of types) await enqueue(db, type, wordId);
@@ -43,26 +66,47 @@ export function wordRoutes({ db, content }: AdminDeps): Hono<AdminEnv> {
     .post("/chapters/:id/words", async (c) => {
       const chapterId = idParam(c, "id");
       const body = await jsonBody(c, WordCreate);
-      const [ch] = await db.select({ id: chapters.id }).from(chapters).where(eq(chapters.id, chapterId));
-      if (!ch) throw notFound();
-      const [last] = await db
-        .select({ max: max(words.sortOrder) })
-        .from(words)
-        .where(eq(words.chapterId, chapterId));
+      await chapterOr404(db, chapterId);
+      const values = { text: body.text ?? null, textPl: body.textPl ?? null };
       const [row] = await db
         .insert(words)
         .values({
           chapterId,
-          text: body.text,
+          ...values,
           aiHint: body.aiHint ?? null,
           status: "pending",
-          sortOrder: last?.max === null || last?.max === undefined ? 0 : last.max + 1,
+          sortOrder: await nextSortOrder(db, chapterId),
         })
         .returning({ id: words.id });
       const id = (row as { id: number }).id;
-      await startJobs(db, id, ["find_images", "generate_audio"]);
+      await startJobs(db, id, wordJobsFor(values));
       changed();
       return c.json(await wordOr404(db, id), 201);
+    })
+    .post("/chapters/:id/words/batch", async (c) => {
+      const chapterId = idParam(c, "id");
+      const { rows } = await jsonBody(c, WordBatch);
+      await chapterOr404(db, chapterId);
+      // All rows or none, with their jobs, in the order of the admin's table.
+      const ids = await db.transaction(async (tx) => {
+        const start = await nextSortOrder(tx, chapterId);
+        const values = rows.map((r, i) => ({
+          chapterId,
+          text: r.en ?? null,
+          textPl: r.pl ?? null,
+          status: "pending" as const,
+          sortOrder: start + i,
+        }));
+        const inserted = await tx.insert(words).values(values).returning({ id: words.id });
+        const queued = inserted.flatMap(({ id }, i) =>
+          wordJobsFor(values[i] as (typeof values)[number]).map((type) => ({ type, wordId: id })),
+        );
+        if (queued.length > 0) await tx.insert(jobs).values(queued);
+        return inserted.map((r) => r.id);
+      });
+      for (const id of ids) await refreshWordStatus(db, id);
+      changed();
+      return c.json(await adminChapterDetail(db, chapterId), 201);
     })
     .patch("/words/:id", async (c) => {
       const id = idParam(c, "id");
@@ -70,6 +114,11 @@ export function wordRoutes({ db, content }: AdminDeps): Hono<AdminEnv> {
       const row = await wordRow(db, id);
       const set: Partial<typeof words.$inferInsert> = {};
       if (body.aiHint !== undefined) set.aiHint = body.aiHint;
+      const textPl = body.textPl === undefined ? undefined : body.textPl === "" ? null : body.textPl;
+      if (textPl !== undefined && textPl !== row.textPl) {
+        if (textPl === null && (body.text ?? row.text) === null) throw new HttpError(400, "text_required");
+        set.textPl = textPl;
+      }
       if (body.text !== undefined && body.text !== row.text) {
         // The old pronunciation does not fit the new text; the picture may still be right (spec 7.2.6).
         set.text = body.text;
@@ -78,8 +127,11 @@ export function wordRoutes({ db, content }: AdminDeps): Hono<AdminEnv> {
       }
       if (Object.keys(set).length > 0) {
         await db.update(words).set(set).where(eq(words.id, id));
+        const now = { text: set.text ?? row.text, textPl: set.textPl === undefined ? row.textPl : set.textPl };
         // Spec 7.2.6: new text, new pronunciation and a new picture search (the current picture stays).
-        if (set.text !== undefined) await startJobs(db, id, ["find_images", "generate_audio"]);
+        // New Polish for a word still without English means translating again.
+        if (set.text !== undefined || (now.text === null && set.textPl !== undefined))
+          await startJobs(db, id, wordJobsFor(now));
         changed();
       }
       return c.json(await wordOr404(db, id));

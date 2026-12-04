@@ -2,7 +2,7 @@ import { AdminChapterDetail, AdminWord, ContentBundle } from "@ek/shared";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../src/db/client.js";
-import { candidates, chapters } from "../src/db/schema.js";
+import { candidates, chapters, jobs, words } from "../src/db/schema.js";
 import { adminApp } from "./helpers/admin.js";
 import { useTestDb } from "./helpers/db.js";
 import { makeAsset, makeChapter } from "./helpers/fixtures.js";
@@ -134,5 +134,80 @@ describe("admin words", () => {
     expect((await t.json("PATCH", "/words/999", { text: "x" })).status).toBe(404);
     expect((await t.json("POST", "/words/999/approve")).status).toBe(404);
     expect((await t.json("POST", "/words/999/move", { direction: "up" })).status).toBe(404);
+  });
+
+  const jobTypes = async (wordId: number) =>
+    (await db.select({ type: jobs.type }).from(jobs).where(eq(jobs.wordId, wordId))).map((j) => j.type).sort();
+  const detailOf = (body: unknown) => AdminChapterDetail.parse(body);
+
+  it("batch adds rows in order at the end of the chapter, with jobs per row", async () => {
+    const ch = await makeChapter(db, { number: 1, words: [{ text: "cat" }] });
+    const res = await t.json("POST", `/chapters/${ch.id}/words/batch`, {
+      rows: [{ pl: " piórnik " }, { en: "ruler" }, { pl: "nożyczki", en: "scissors" }],
+    });
+    expect(res.status).toBe(201);
+    const added = detailOf(res.body).words.slice(1);
+    expect(added.map((w) => [w.text, w.textPl, w.sortOrder])).toEqual([
+      [null, "piórnik", 1],
+      ["ruler", null, 2],
+      ["scissors", "nożyczki", 3],
+    ]);
+    expect(added.map((w) => w.status)).toEqual(["processing", "processing", "processing"]);
+    expect(await jobTypes(added[0]!.id)).toEqual(["translate"]);
+    expect(await jobTypes(added[1]!.id)).toEqual(["find_images", "generate_audio", "translate"]);
+    expect(await jobTypes(added[2]!.id)).toEqual(["find_images", "generate_audio"]);
+    expect(t.invalidate).toHaveBeenCalled();
+  });
+
+  it("batch rejects an empty row, a 41-character word and 101 rows with 400 and adds nothing", async () => {
+    const ch = await makeChapter(db, { number: 1 });
+    const path = `/chapters/${ch.id}/words/batch`;
+    expect((await t.json("POST", path, { rows: [{ pl: "kot" }, { pl: " ", en: "" }] })).status).toBe(400);
+    expect((await t.json("POST", path, { rows: [{ en: "x".repeat(41) }] })).status).toBe(400);
+    expect((await t.json("POST", path, { rows: Array.from({ length: 101 }, () => ({ pl: "kot" })) })).status).toBe(400);
+    expect((await t.json("POST", path, { rows: [] })).status).toBe(400);
+    expect(await db.select().from(words)).toHaveLength(0);
+  });
+
+  it("batch for a missing chapter is 404", async () => {
+    expect((await t.json("POST", "/chapters/999/words/batch", { rows: [{ pl: "kot" }] })).status).toBe(404);
+  });
+
+  it("PATCH textPl alone keeps approval and queues nothing when English exists", async () => {
+    const ch = await makeChapter(db, { number: 1, words: [{ text: "cat" }] });
+    const res = await word("PATCH", `/words/${ch.words[0]?.id}`, { textPl: "kotek" });
+    expect(res.word).toMatchObject({ text: "cat", textPl: "kotek", status: "approved" });
+    expect(await jobTypes(ch.words[0]!.id)).toEqual([]);
+  });
+
+  it("PATCH textPl on a word without English queues translate again", async () => {
+    const ch = await makeChapter(db, { number: 1, words: [{ text: null, textPl: "kot", approved: false }] });
+    const res = await word("PATCH", `/words/${ch.words[0]?.id}`, { textPl: "pies" });
+    expect(res.word).toMatchObject({ text: null, textPl: "pies", status: "processing" });
+    expect(await jobTypes(ch.words[0]!.id)).toEqual(["translate"]);
+  });
+
+  it("PATCH cannot remove the Polish word of a word without English", async () => {
+    const ch = await makeChapter(db, { number: 1, words: [{ text: null, textPl: "kot", approved: false }] });
+    expect((await t.json("PATCH", `/words/${ch.words[0]?.id}`, { textPl: "" })).status).toBe(400);
+  });
+
+  it("PATCH text on a word that had only Polish queues find_images and generate_audio", async () => {
+    const ch = await makeChapter(db, {
+      number: 1,
+      words: [{ text: null, textPl: "kot", approved: false, image: false, audio: false }],
+    });
+    const res = await word("PATCH", `/words/${ch.words[0]?.id}`, { text: "cat" });
+    expect(res.word).toMatchObject({ text: "cat", textPl: "kot", status: "processing" });
+    expect(await jobTypes(ch.words[0]!.id)).toEqual(["find_images", "generate_audio"]);
+  });
+
+  it("POST word with only textPl queues translate", async () => {
+    const ch = await makeChapter(db, { number: 1 });
+    const res = await word("POST", `/chapters/${ch.id}/words`, { textPl: "kot" });
+    expect(res.status).toBe(201);
+    expect(res.word).toMatchObject({ text: null, textPl: "kot", status: "processing" });
+    expect(await jobTypes(res.word!.id)).toEqual(["translate"]);
+    expect((await t.json("POST", `/chapters/${ch.id}/words`, { text: "", textPl: " " })).status).toBe(400);
   });
 });

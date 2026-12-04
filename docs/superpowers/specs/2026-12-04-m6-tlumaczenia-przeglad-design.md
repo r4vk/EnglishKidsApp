@@ -17,8 +17,8 @@ Pierwsze użycie na produkcji pokazało trzy kłopoty:
 - Każde słówko ma wersję angielską (tej uczy się dziecko) i polską (tylko w panelu).
 - Admin wpisuje słówka do tabelki z kolumnami polski i angielski. W każdym wierszu wypełnia jedną albo obie
   kolumny. Zapisuje całą listę naraz. Brakującą wersję uzupełnia AI w tle, potem robi obrazek i nagranie.
-- Przegląd to siatka kart z przyciskiem „Zatwierdź wszystkie”. Poprawianie pojedynczej karty jest rzadkie
-  i schowane pod „Popraw”.
+- Przegląd idzie słówko po słówku: duży obrazek, nagranie, „Zatwierdź” i od razu następne. Bez zatwierdzania
+  grupowego (decyzja właściciela 2026-12-04). Poprawianie jest rzadkie i schowane pod „Popraw”.
 - Powód, dla którego nie da się opublikować rozdziału, jest zawsze widoczny jako tekst, nie dymek.
 - Panel jest zwarty także przy 30+ słówkach: jedna linijka na słówko, szczegóły zwinięte. Licencja i autor są
   zapisane, ale widać je dopiero po dotknięciu ⓘ.
@@ -90,11 +90,6 @@ Rozważone:
     `text_pl` sprawia, że stare tłumaczenie nie nadpisze nowego.
   - Gdy tłumaczenie się nie uda, admin może po prostu wpisać angielski w „Popraw”. Albo „Ponów”: istniejące
     ponawianie obejmuje też `translate`.
-- `POST /chapters/:id/approve` z body `{ wordIds: number[] }`:
-  - zatwierdza słówka, które w chwili zapisu są `needs_review` i mają obrazek i nagranie (warunek w `WHERE`);
-  - pomija słówka z trwającym zadaniem nagrania, tak jak dziś pojedyncze zatwierdzanie;
-  - pozostałe pomija bez błędu;
-  - odpowiedź: szczegóły rozdziału i liczba zatwierdzonych.
 - Obecne `POST /chapters/:id/words` (jedno słówko) zostaje dla zgodności i dostaje `textPl?`.
 - Publiczne `/api/content` bez zmian. Test pilnuje, że nie zawiera `text_pl` ani polskich słów.
 
@@ -107,11 +102,23 @@ Strona rozdziału, od góry:
      słówka (są 1 z 2)”.
    - Ten sam tekst na liście rozdziałów.
 2. Pasek AI (istniejący `AiBanner`): „AI pracuje: 2 z 5 gotowe”.
-3. **Do sprawdzenia (n)**: siatka kart słówek `needs_review`.
-   - Karta: obrazek, angielskie słowo duże, polskie małe, ▶.
-   - Przycisk „Zatwierdź wszystkie (n)” wysyła id widocznych kart.
-   - „Popraw” na karcie rozwija obecny szczegółowy widok słówka (kandydaci, szukaj/generuj, nagranie,
-     edycja PL/EN, plik). Dochodzi tam pole polskie.
+3. **Do sprawdzenia (n z m)**: jedno słówko naraz.
+   ```
+   Do sprawdzenia: 2 z 5                                   [Pomiń →]
+   ┌──────────────────────┐   pencil case
+   │      [obrazek]       │   piórnik
+   │                      │   [▶ odsłuchaj]
+   └──────────────────────┘
+   [Zatwierdź]   [Popraw]
+   ```
+   - Obrazek jest duży, a nagranie odtwarza się samo po pokazaniu słówka; ▶ odtwarza je ponownie.
+   - „Zatwierdź” zatwierdza obrazek z nagraniem (istniejący `POST /words/:id/approve`) i przechodzi do
+     następnego słówka. „Pomiń” przechodzi dalej bez zatwierdzania, a pominięte słówko wraca na koniec kolejki.
+   - „Popraw” rozwija pod spodem szczegóły słówka: inne obrazki, szukaj/generuj, nowe nagranie, edycję
+     PL/EN, wgranie pliku. Po poprawce słówko zostaje w przeglądzie.
+   - Kolejność jak na liście słówek. Słówka, które AI skończy w trakcie, dochodzą na koniec kolejki, a polling
+     nie zmienia słówka, które admin właśnie ogląda.
+   - Gdy kolejka jest pusta: „Wszystko sprawdzone” i, jeśli się da, „Opublikuj rozdział”.
 4. **Nowe słówka**: tabelka.
    - Kolumny „polski” i „angielski”, na start 5 pustych wierszy.
    - Enter w ostatnim wierszu dodaje nowy.

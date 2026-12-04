@@ -73,6 +73,16 @@ describe("admin api client", () => {
     expect(new Headers(init.headers).has("content-type")).toBe(false); // the browser sets the boundary
   });
 
+  test("addWords sends the table rows to the batch endpoint", async () => {
+    const detail = { ...summary, coverWordId: null, words: [] };
+    const { api, fetch } = setup(json(detail, 201));
+    expect(await api.addWords(3, [{ pl: "kot" }, { en: "dog" }])).toEqual(detail);
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/admin/chapters/3/words/batch");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body as string)).toEqual({ rows: [{ pl: "kot" }, { en: "dog" }] });
+  });
+
   test("turns an api error into AdminApiError", async () => {
     const { api } = setup(json({ error: "number_taken" }, 409));
     const err = await api.createChapter({ number: 1, title: "x" }).catch((e: unknown) => e);

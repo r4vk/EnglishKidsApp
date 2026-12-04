@@ -5,14 +5,14 @@
 **Goal:**
 - Słówka mają wersję angielską i polską; polska jest tylko w panelu.
 - Admin wpisuje je tabelką i zapisuje listę naraz. AI tłumaczy w tle, potem robi obrazek i nagranie.
-- Przegląd to siatka z „Zatwierdź wszystkie”, a panel jest zwarty.
+- Przegląd idzie słówko po słówku (bez zatwierdzania grupowego), a panel jest zwarty.
 - Polecenia głosowe pochodzą z OpenAI (głos coral).
 
 **Architecture:**
 - `words.text` zostaje angielską wersją, ale może być NULL. Dochodzi `words.text_pl`.
 - W istniejącej kolejce pojawia się zadanie `translate`. Po tłumaczeniu PL→EN handler kolejkuje
   `find_images` i `generate_audio`.
-- Nowe endpointy `words/batch` i `chapters/:id/approve` zapisują w jednym zapytaniu z warunkami w `WHERE`.
+- Nowy endpoint `words/batch` zapisuje całą listę i jej zadania w jednej transakcji.
 - Panel dostaje komponenty `WordTable`, `ReviewGrid`, `InfoButton`, a `WordRow` jest przebudowany na zwartą
   linijkę z rozwijanymi szczegółami.
 
@@ -40,8 +40,8 @@
 2. Admin zmienia PL albo EN, gdy tłumaczenie trwa. Wynik starego tłumaczenia niczego nie nadpisuje.
 3. Wklejenie z Excela lub Notatek: CRLF, puste linie, kolumny po tabulatorze, wiersz z samymi spacjami,
    więcej niż 100 wierszy.
-4. „Zatwierdź wszystkie”, gdy między wyświetleniem a kliknięciem worker zmienił nagranie albo słówko straciło
-   obrazek. Zatwierdzone są tylko słówka, które w chwili zapisu są kompletne i `needs_review`.
+4. Przegląd po jednym słówku, gdy polling przynosi nowe dane: słówko oglądane przez admina się nie podmienia,
+   a nowe gotowe słówka dochodzą na koniec kolejki.
 5. Polling rozdziału (co 3 s) w trakcie wpisywania do tabelki albo przy otwartym ⓘ/„Popraw”. Nic nie znika
    i nic się nie zwija.
 
@@ -66,7 +66,6 @@
     `WordBatch = { rows: WordRowInput[] }`, 1–100 wierszy.
   - `WordCreate = { text?, textPl?, aiHint? }` (co najmniej jedno z `text`/`textPl`).
   - `WordUpdate` dostaje `textPl`.
-  - `ChapterApprove = { wordIds: number[] }` (1–200). `ChapterApproveResult = { approved: number; chapter: AdminChapterDetail }`.
   - `isVisible` wymaga także `text !== null`. Publiczne zapytanie ma warunek `isNotNull(words.text)`.
 
 - [ ] Testy (RED):
@@ -116,7 +115,7 @@
   Po PL→EN `enqueue` `find_images` i `generate_audio` tylko wtedy, gdy UPDATE zmienił wiersz.
 - [ ] Suita serwera, typecheck i lint. Commit `feat(ai): translate job (PL↔EN); pictures and audio wait for English`.
 
-### Task 3: API panelu: lista naraz, PL w edycji, zatwierdzanie grupowe
+### Task 3: API panelu: lista naraz, PL w edycji
 
 **Files:** `apps/server/src/admin/words.ts`, `apps/server/src/admin/chapters.ts`, `apps/web/src/admin/api.ts`.
 Testy: `admin-words.test.ts`, `admin-chapters.test.ts`, `apps/web/test/admin-api.test.ts`.
@@ -125,13 +124,12 @@ Testy: `admin-words.test.ts`, `admin-chapters.test.ts`, `apps/web/test/admin-api
 - Consumes: Task 1 (schematy) i Task 2 (`translate`).
 - Produces:
   - `POST /api/admin/chapters/:id/words/batch` (`WordBatch`) odpowiada 201 z `AdminChapterDetail`.
-  - `POST /api/admin/chapters/:id/approve` (`ChapterApprove`) odpowiada 200 z `ChapterApproveResult`.
   - Funkcja `wordJobsFor(row: { text: string | null; textPl: string | null }): JobType[]` w `words.ts`
     jest wspólna dla create, batch i patch:
     - same PL → `["translate"]`;
     - same EN → `["find_images","generate_audio","translate"]`;
     - oba → `["find_images","generate_audio"]`.
-  - Web: `api.addWords(chapterId, rows)` i `api.approveWords(chapterId, wordIds)`.
+  - Web: `api.addWords(chapterId, rows)`.
 
 - [ ] Testy (RED) w `admin-words.test.ts`:
   - `batch adds rows in order at the end of the chapter, with jobs per row` (3 wiersze: PL, EN, oba;
@@ -142,19 +140,11 @@ Testy: `admin-words.test.ts`, `admin-chapters.test.ts`, `apps/web/test/admin-api
   - `PATCH textPl on a word without English queues translate again`;
   - `PATCH text on a word that had only Polish queues find_images and generate_audio`;
   - `POST word with only textPl queues translate`.
-- [ ] Testy (RED) w `admin-chapters.test.ts`:
-  - `approve approves only complete needs_review words of this chapter and reports how many`. Zestaw:
-    needs_review kompletne, pending, needs_review z innego rozdziału, needs_review z kolejkowanym
-    `generate_audio`. Wynik: `approved: 1`.
-  - `approve invalidates the content cache`.
 - [ ] Implementacja:
   - batch: `db.transaction` (wstawienie wierszy i `enqueue` w tej samej transakcji), potem `refreshWordStatus`
     dla każdego słówka.
-  - approve: jeden `UPDATE words SET status='approved' WHERE chapter_id = :id AND id IN (:ids)
-    AND status='needs_review' AND text IS NOT NULL AND image_asset_id IS NOT NULL AND audio_asset_id IS NOT NULL
-    AND NOT EXISTS (aktywny generate_audio)`, `RETURNING id`.
-- [ ] Testy (RED → GREEN) w `apps/web/test/admin-api.test.ts`: `addWords and approveWords call the right endpoints`.
-- [ ] Suity, typecheck i lint. Commit `feat(admin): add a list of words at once, Polish in edits, approve a group`.
+- [ ] Testy (RED → GREEN) w `apps/web/test/admin-api.test.ts`: `addWords sends the table rows to the batch endpoint`.
+- [ ] Suity, typecheck i lint. Commit `feat(admin): add a list of words at once, Polish in edits`.
 
 ### Task 4: Panel: widoczny powód publikacji i ikonka ⓘ
 
@@ -250,28 +240,36 @@ dotychczasowa zawartość `details` i edycji), `ChapterPage.tsx` (grupy), `admin
 - [ ] Dostosować istniejące testy panelu do nowej struktury (te same zachowania, nowe selektory).
 - [ ] Web test, typecheck i lint. Commit `feat(admin): compact word list; details, licence and tools fold away`.
 
-### Task 7: Siatka „Do sprawdzenia” i zatwierdzanie wszystkich
+### Task 7: Przegląd słówko po słówku
 
-**Files:** `apps/web/src/admin/ReviewGrid.tsx` (nowy), `ChapterPage.tsx`, `admin.css`. Test:
-`apps/web/test/admin-review.test.tsx`.
+**Files:** `apps/web/src/admin/review.ts` (czysta logika kolejki), `apps/web/src/admin/ReviewOne.tsx` (nowy),
+`ChapterPage.tsx`, `admin.css`. Testy: `apps/web/test/review-queue.test.ts`, `apps/web/test/admin-review.test.tsx`.
 
 **Interfaces:**
-- Consumes: `api.approveWords` (Task 3), `WordDetails` (Task 6), `publishBlocker` (Task 4).
+- Consumes: `api.approveWord` (istniejące), `WordDetails` (Task 6), `publishBlocker` (Task 4).
 - Produces:
-  - `<ReviewGrid words={needs_review} … />`. Karta: obrazek, EN duże, PL małe, ▶, ⓘ i „Popraw”, które
-    rozwija `WordDetails` pod siatką.
-  - „Zatwierdź wszystkie (n)” wysyła id kart. Po odpowiedzi pokazuje komunikat „Zatwierdzono n słówek”, a gdy
-    `approved < n`, dodaje „k pominięto, bo się zmieniły”.
-  - Gdy po zatwierdzeniu rozdział jest szkicem albo ukryty i `publishBlocker` zwraca `null`, przy siatce
-    pojawia się „Opublikuj rozdział”.
+  - `nextQueue(queue: number[], words: AdminWord[], skipped: number[]): number[]`. Bierze id słówek
+    `needs_review` z angielskim w kolejności listy. Zachowuje kolejność już widzianych, nowe dopisuje na końcu,
+    pominięte przesuwa na koniec i usuwa id, które przestały być `needs_review`.
+  - `<ReviewOne word position total onApprove onSkip … />` pokazuje duży obrazek, EN, PL, ▶ i przyciski
+    „Zatwierdź”, „Popraw”, „Pomiń”. Nagranie odtwarza się raz po pokazaniu nowego słówka.
+  - Gdy kolejka jest pusta, a słówka już były: „Wszystko sprawdzone”, plus „Opublikuj rozdział”, jeśli
+    `publishBlocker` zwraca `null`, a rozdział nie jest opublikowany.
 
-- [ ] Testy (RED):
-  - `review grid lists only needs_review words with English, Polish and a play button`;
-  - `approve all sends the ids of the cards and shows how many were approved`;
-  - `skipped words are reported`;
-  - `Popraw opens the details of that word`;
-  - `after approving, a draft chapter with 2 visible words offers Opublikuj rozdział`.
-- [ ] Web test, typecheck i lint. Commit `feat(admin): review grid with approve all`.
+- [ ] Testy (RED) w `review-queue.test.ts`:
+  - `nextQueue keeps the order of the list`;
+  - `nextQueue appends newly ready words at the end`;
+  - `nextQueue moves a skipped word to the end`;
+  - `nextQueue drops words that are no longer waiting`.
+- [ ] Testy (RED) w `admin-review.test.tsx`:
+  - `shows one word at a time with picture, English, Polish and position`;
+  - `Zatwierdź approves the word and shows the next one`;
+  - `Pomiń shows the next word and brings the skipped one back last`;
+  - `Popraw opens the details of the word under the card`;
+  - `plays the recording once when a word appears`;
+  - `a refresh does not replace the word being reviewed`;
+  - `after the last word, a draft chapter with 2 visible words offers Opublikuj rozdział`.
+- [ ] Web test, typecheck i lint. Commit `feat(admin): review words one by one: picture, recording, approve, next`.
 
 ### Task 7b: Ekran startowy: naklejki i stopka
 
@@ -306,11 +304,11 @@ potrzebuje), `README.md` (sekcja panelu, dwa zdania).
 
 - [ ] Scenariusz E2E na mock-providerze:
   1. Nowy rozdział, a w tabelce `kot`, `pies` (PL) i `apple` (EN). Zapis.
-  2. Czekanie na trzy karty w „Do sprawdzenia” z `cat · kot`, `dog · pies`, `apple · <apple-pl>`.
-  3. „Zatwierdź wszystkie”, potem „Opublikuj rozdział”.
+  2. Czekanie na przegląd. Kolejno `cat · kot`, `dog · pies`, `apple · <apple-pl>`, każde „Zatwierdź”.
+  3. „Opublikuj rozdział”.
   4. Strona dziecka pokazuje rozdział. Polskie słowa nie występują w treści strony dziecka.
 - [ ] Dostosować pozostałe scenariusze panelu do nowej struktury.
-- [ ] `pnpm --filter @ek/web e2e`. Commit `test(e2e): admin adds words by table, approves all, publishes`.
+- [ ] `pnpm --filter @ek/web e2e`. Commit `test(e2e): admin adds words by table, reviews one by one, publishes`.
 
 ### Task 9: Polecenia głosowe z OpenAI
 
