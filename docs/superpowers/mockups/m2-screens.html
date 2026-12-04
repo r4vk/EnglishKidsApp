@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EnglishKids — ekrany (styl A)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #fdfeff; --grid: #dbe8f5; --margin: #f4a3a8;
+    --ink: #1d3557; --tape: #ffd23fcc; --sun: #ffd23f; --star: #f2b705;
+    --ok: #2ba84a; --oops: #e5677a;
+    /* kind colours from variant B: what the exercise starts with */
+    --c-snd: #ffa63d; --c-img: #4fd18b; --c-txt: #ff86bd; --c-warm: #ffd23f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eef1f5; color: #22252b; font: 16px/1.5 system-ui, sans-serif; }
+  .wrap { max-width: 1290px; margin: 0 auto; padding: 28px 16px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  .lead { color: #5d6470; margin: 0 0 24px; max-width: 78ch; }
+  h2 { font-size: 18px; margin: 36px 0 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+  .shot { display: flex; flex-direction: column; gap: 6px; max-width: 392px; }
+  .shot p { margin: 0; font-size: 13.5px; color: #4a515c; }
+  .shot p b { color: #22252b; }
+
+  /* ---------- device frames ---------- */
+  .frame { position: relative; overflow: hidden; color: var(--ink);
+    background-color: var(--paper);
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 18px 18px; border: 7px solid #2b2f36; }
+  .frame::before { content: ""; position: absolute; top: 0; bottom: 0; left: 30px; width: 2px; background: var(--margin); }
+  .tab { width: 392px; height: 294px; border-radius: 20px; }
+  .phone { width: 214px; height: 440px; border-radius: 30px; border-width: 8px; }
+  .phone::before { left: 18px; }
+
+  /* ---------- building blocks ---------- */
+  .sticker { background: #fff; border: 4px solid #fff; border-radius: 7px;
+    box-shadow: 0 1px 0 #cfd8e3, 0 3px 7px #1d355726; position: relative; }
+  .taped::before { content: ""; position: absolute; top: -10px; left: 50%; width: 48px; height: 17px; margin-left: -24px;
+    background: var(--tape); transform: rotate(-4deg); }
+  .tilt-l { transform: rotate(-2.5deg); } .tilt-r { transform: rotate(2deg); }
+  .hand { font-family: "Patrick Hand", cursive; }
+  .word { font-family: "Andika", sans-serif; font-weight: 700; color: var(--ink); }
+  img { display: block; }
+
+  .bar { position: absolute; top: 10px; left: 40px; right: 12px; height: 40px; display: flex; align-items: center; justify-content: space-between; z-index: 2; }
+  .phone .bar { left: 28px; right: 10px; }
+  .btn { width: 40px; height: 40px; display: grid; place-items: center; }
+  .btn svg { width: 24px; height: 24px; }
+  .dots { display: flex; gap: 5px; }
+  .dots i { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--ink); display: block; }
+  .dots i.on { background: var(--ok); border-color: var(--ok); }
+  .body { position: absolute; top: 54px; left: 38px; right: 12px; bottom: 12px; }
+  .phone .body { left: 26px; right: 10px; top: 56px; }
+
+  .p-img { border: 5px solid var(--c-img); }
+  .p-txt { border: 5px solid var(--c-txt); }
+  .speaker { display: grid; place-items: center; color: var(--ink);
+    background: var(--c-snd); border: 4px solid var(--ink); border-radius: 52% 48% 50% 46%; transform: rotate(-4deg); }
+  .speaker svg { width: 55%; height: 55%; }
+  .speaker.small { border-width: 3px; }
+
+  .ok-mark::after { content: "✓"; position: absolute; right: -10px; top: -12px; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--ok); color: #fff; font: 700 18px/28px system-ui; text-align: center; box-shadow: 0 2px 4px #0003; }
+  .oops { border-color: #ffe3e8; box-shadow: 0 0 0 3px var(--oops), 0 3px 7px #1d355726; }
+  .oops::after { content: ""; position: absolute; left: -16px; top: 30%; width: 10px; height: 40%;
+    border-left: 3px solid var(--oops); border-right: 3px solid var(--oops); border-radius: 4px; opacity: .8; }
+  .faded { opacity: .35; }
+
+  /* exercise layouts */
+  .play { display: flex; gap: 16px; height: 100%; align-items: center; }
+  .prompt { flex: none; width: 112px; height: 112px; display: grid; place-items: center; }
+  .grid4 { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .opt { height: 92px; display: grid; place-items: center; }
+  .opt img { width: 64px; height: 64px; }
+  .opt .word { font-size: 25px; }
+  .phone .play { flex-direction: column; gap: 18px; justify-content: center; }
+  .phone .grid4 { flex: none; width: 100%; }
+  .phone .opt { height: 104px; }
+
+  /* menu */
+  .menu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 12px; padding-top: 6px; }
+  .ex { height: 66px; display: flex; align-items: center; justify-content: center; gap: 3px; }
+  .ex.t-snd { background: var(--c-snd); border-color: var(--c-snd); }
+  .ex.t-img { background: var(--c-img); border-color: var(--c-img); }
+  .ex.t-txt { background: var(--c-txt); border-color: var(--c-txt); }
+  .ex.t-warm { background: var(--c-warm); border-color: var(--c-warm); }
+  .ex::before { width: 34px; height: 12px; margin-left: -17px; top: -8px; background: #ffffffb3; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin: -10px 0 8px; font-size: 14px; color: #4a515c; }
+  .legend i { display: inline-block; width: 16px; height: 16px; border-radius: 4px; vertical-align: -3px; margin-right: 5px; }
+  .ex .done { position: absolute; right: -9px; top: -11px; width: 24px; height: 24px; border-radius: 50%; background: #fff;
+    color: var(--star); font-size: 18px; line-height: 23px; text-align: center; box-shadow: 0 1px 3px #1d355740; }
+  .g { width: 26px; height: 26px; color: var(--ink); }
+  .gabc { font: 700 15px "Andika", sans-serif; color: var(--ink); }
+  .to { width: 12px; height: 12px; color: #1d355799; }
+  .ex .g, .ex .gabc { box-sizing: border-box; width: 34px; height: 34px; padding: 5px; border-radius: 50%;
+    background: #fff; border: 2.5px solid var(--ink); box-shadow: 0 2px 0 #1d355733; flex: none; }
+  .ex .gabc { display: inline-flex; align-items: center; justify-content: center; padding: 0; font-size: 13px; }
+  .ex .to { width: 12px; height: 12px; color: var(--ink); stroke-width: 3; }
+  .ex .wave { color: var(--ink); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="spk" viewBox="0 0 24 24"><path fill="currentColor" d="M3.5 9h4l5-4v14l-5-4h-4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.2 6a8.6 8.6 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="pic" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="8.5" cy="9.5" r="2" fill="currentColor"/><path d="M4 18l5.5-5.5 3.5 3.5 2.5-2.5L20 18z" fill="currentColor"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="to" viewBox="0 0 24 24"><path d="M8 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="bubble" viewBox="0 0 24 24"><path d="M4 5h16v10H10l-4 4v-4H4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M8 9.5h8M8 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="again" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M18 3v4.5h-4.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="home" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2" fill="currentColor"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2" fill="currentColor"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2" fill="currentColor"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" fill="currentColor"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+  <symbol id="yes" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="no" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></symbol>
+</svg>
+
+<div class="wrap">
+  <h1>Pełny zestaw ekranów — styl A „Zeszyt w kratkę”</h1>
+  <p class="lead">Tablet poziomo jako główny format, na końcu telefon w pionie. Dziecko nie musi nic czytać: polecenia mówi głos po polsku (dymek 💬 w rogu powtarza polecenie), a rodzaj ćwiczenia rozpoznaje po ikonach i kolorze. Kolory rodzajów są wzięte z wariantu B i oznaczają to, od czego ćwiczenie się zaczyna — ten sam kolor wraca w samym ćwiczeniu (głośnik, ramka obrazka, ramka napisu).</p>
+  <div class="legend"><span><i style="background:var(--c-snd)"></i>dźwięk</span><span><i style="background:var(--c-img)"></i>obrazek</span><span><i style="background:var(--c-txt)"></i>napis</span><span><i style="background:var(--c-warm)"></i>rozgrzewka i łączenie</span></div>
+
+  <!-- ===================== 1. START i ROZDZIAŁY ===================== -->
+  <h2>1. Wejście</h2>
+  <div class="row">
+    <div class="shot">
+      <div class="frame tab">
+        <div class="body" style="display:flex;align-items:center;justify-content:center;gap:26px">
+          <div class="sticker tilt-l" style="padding:6px"><img src="../../../apps/server/seed-assets/cat.svg" width="56" alt=""></div>
+          <div class="speaker" style="width:118px;height:118px;border-radius:50%;transform:rotate(-3deg);background:var(--sun)"><svg style="width:58%;height:58%"><use href="#play"/></svg></div>
+          <div class="sticker tilt-r" style="padding:6px"><img src="../../../apps/server/seed-assets/apple.svg" width="56" alt=""></div>
+        </div>
+        <div class="hand" style="position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:22px">English</div>
+      </div>
+      <p><b>Start.</b> Jeden wielki przycisk. Dotknięcie odblokowuje dźwięk (wymóg iPhone'a) i od razu mówi „Wybierz rozdział”.</p>
+    </div>
+
+    <div class="shot">
+      <div class="frame tab">
+        <div class="bar"><span></span><div class="btn"><svg><use href="#bubble"/></svg></div></div>
+        <div class="body" style="display:flex;gap:16px;justify-content:center;align-items:center;padding-bottom:10px">
+          <div class="sticker taped tilt-l" style="width:94px;height:132px;display:flex;flex-direction:column;align-items:center;justify-content:center">
+            <img src="../../../apps/server/seed-assets/cat.svg" width="62" alt=""><span class="hand" style="font-size:34px;line-height:1">1</span><span style="color:var(--star);font-size:14px;letter-spacing:1px">★★★★☆</span></div>
+          <div class="sticker taped tilt-r" style="width:94px;height:132px;display:flex;flex-direction:column;align-items:center;justify-content:center">
+            <img src="../../../apps/server/seed-assets/apple.svg" width="62" alt=""><span class="hand" style="font-size:34px;line-height:1">2</span><span style="color:var(--star);font-size:14px;letter-spacing:1px">★☆☆☆☆</span></div>
+          <div class="sticker taped" style="width:94px;height:132px;display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-1deg)">
+            <img src="../../../apps/server/seed-assets/bird.svg" width="62" alt=""><span class="hand" style="font-size:34px;line-height:1">3</span><span style="color:#c9d3df;font-size:14px;letter-spacing:1px">☆☆☆☆☆</span></div>
+        </div>
+      </div>
+      <p><b>Rozdziały.</b> Naklejka = obrazek-okładka i numer z podręcznika. Gwiazdki pokazują, ile ćwiczeń z rozdziału dziecko już zaliczyło (zapamiętane na tym urządzeniu). Przy wielu rozdziałach lista przewija się w bok.</p>
+    </div>
+
+    <div class="shot">
+      <div class="frame tab">
+        <div class="bar"><div class="btn"><svg><use href="#back"/></svg></div><div style="display:flex;align-items:center;gap:6px"><div class="sticker" style="padding:2px"><img src="../../../apps/server/seed-assets/cat.svg" width="26" alt=""></div><div class="btn"><svg><use href="#bubble"/></svg></div></div></div>
+        <div class="body">
+          <div class="menu">
+            <div class="sticker taped ex t-warm"><svg class="g" style="color:#1f7a3a"><use href="#yes"/></svg><svg class="g" style="color:#b23a55"><use href="#no"/></svg><span class="done">★</span></div>
+            <div class="sticker taped ex t-snd"><svg class="g"><use href="#spk"/></svg><svg class="to"><use href="#to"/></svg><svg class="g"><use href="#pic"/></svg><span class="done">★</span></div>
+            <div class="sticker taped ex t-img"><svg class="g"><use href="#pic"/></svg><svg class="to"><use href="#to"/></svg><span class="gabc">abc</span><span class="done">★</span></div>
+            <div class="sticker taped ex t-snd"><svg class="g"><use href="#spk"/></svg><svg class="to"><use href="#to"/></svg><span class="gabc">abc</span><span class="done">★</span></div>
+            <div class="sticker taped ex t-txt"><span class="gabc">abc</span><svg class="to"><use href="#to"/></svg><svg class="g"><use href="#pic"/></svg></div>
+            <div class="sticker taped ex t-img"><svg class="g"><use href="#pic"/></svg><svg class="to"><use href="#to"/></svg><svg class="g"><use href="#spk"/></svg></div>
+            <div class="sticker taped ex t-txt"><span class="gabc">abc</span><svg class="to"><use href="#to"/></svg><svg class="g"><use href="#spk"/></svg></div>
+            <div class="sticker taped ex t-warm" style="gap:0"><svg class="g"><use href="#pic"/></svg><svg class="wave" viewBox="0 0 30 12" width="22" height="10"><path d="M2 8c5-6 8 4 13-2s8 4 13-2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span class="gabc">abc</span></div>
+            <div class="sticker taped ex t-warm" style="gap:0"><svg class="g"><use href="#pic"/></svg><svg class="wave" viewBox="0 0 30 12" width="22" height="10"><path d="M2 8c5-6 8 4 13-2s8 4 13-2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><svg class="g"><use href="#spk"/></svg></div>
+          </div>
+        </div>
+      </div>
+      <p><b>Ćwiczenia w rozdziale.</b> 9 kart od najłatwiejszej: „Zgadza się?”, potem wybór w 6 kierunkach, na końcu łączenie liniami. Ikona mówi „co dostajesz › co wybierasz”. Złota gwiazdka = zaliczone.</p>
+    </div>
+  </div>
+
+  <!-- ===================== 2. WYBÓR ===================== -->
+  <h2>2. Wybór — jeden mechanizm, sześć kierunków</h2>
+  <div class="row">
+    <div class="shot">
+      <div class="frame tab">
+        <div class="bar"><div class="btn"><svg><use href="#back"/></svg></div><div style="display:flex;gap:10px;align-items:center"><div class="dots"><i class="on"></i><i class="on"></i><i></i><i></i></div><div class="btn"><svg><use href="#bubble"/></svg></div></div></div>
+        <div class="body"><div class="play">
+          <div class="speaker prompt"><svg><use href="#spk"/></svg></div>
+          <div class="grid4">
+            <div class="sticker opt"><img src="../../../apps/server/seed-assets/dog.svg" alt=""></div><div class="sticker opt"><img src="../../../apps/server/seed-assets/cat.svg" alt=""></div>
+            <div class="sticker opt"><img src="../../../apps/server/seed-assets/fish.svg" alt=""></div><div class="sticker opt"><img src="../../../apps/server/seed-assets/bird.svg" alt=""></div>
+          </div></div></div>
+      </div>
+      <p><b>🔊 › obrazek.</b> Słowo „cat” odtwarza się samo; wielki głośnik powtarza. Kropki u góry = ile słówek zostało.</p>
+    </div>
+
+    <div class="shot">
+      <div class="frame tab">
+        <div class="bar"><div class="btn"><svg><use href="#back"/></svg></div><div style="display:flex;gap:10px;align-items:center"><div class="dots"><i class="on"></i><i class="on"></i><i></i><i></i></div><div class="btn"><svg><use href="#bubble"/></svg></div></div></div>
+        <div class="body"><div class="play">
+          <div class="speaker prompt"><svg><use href="#spk"/></svg></div>
+          <div class="grid4">
+            <div class="sticker opt oops" style="transform:rotate(3deg)"><img src="../../../apps/server/seed-assets/dog.svg" alt=""></div><div class="sticker opt"><img src="../../../apps/server/seed-assets/cat.svg" alt=""></div>
+            <div class="sticker opt"><img src="../../../apps/server/seed-assets/fish.svg" alt=""></div><div class="sticker opt"><img src="../../../apps/server/seed-assets/bird.svg" alt=""></div>
+          </div></div></div>
+      </div>
+      <p><b>Pomyłka.</b> Naklejka potrząsa się, delikatny dźwięk „bum”, słowo pada jeszcze raz. Dziecko próbuje dalej; to słówko wróci później w module.</p>
+    </div>
+
+    <div class="shot">
+      <div class="frame tab">
+        <div class="bar"><div class="btn"><svg><use href="#back"/></svg></div><div style="display:flex;gap:10px;align-items:center"><div class="dots"><i class="on"></i><i class="on"></i><i></i><i></i></div><div class="btn"><svg><use href="#bubble"/></svg></div></div></div>
+        <div class="body"><div class="play">
+          <div class="speaker prompt"><svg><use href="#spk"/></svg></div>
+          <div class="grid4">
+            <div class="sticker opt faded"><img src="../../../apps/server/seed-assets/dog.svg" alt=""></div><div class="sticker opt ok-mark" style="transform:scale(1.06)"><img src="../../../apps/server/seed-assets/cat.svg" alt=""></div>
+            <div class="sticker opt faded"><img src="../../../apps/server/seed-assets/fish.svg" alt=""></div><div class="sticker opt faded"><img src="../../../apps/server/seed-assets/bird.svg" alt=""></div>
+          </div></div></div>
+      </div>
+      <p><b>Dobrze.</b> Zielony znaczek, wesoły dźwięk, pozostałe blakną. Po sekundzie następne słówko.</p>
+    </div>
+
+    <div class="shot">
+      <div class="frame tab">
+        <div class="bar"><div class="btn"><svg><use href="#back"/></svg></div><div style="display:flex;gap:10px;align-items:center"><div class="dots"><i class="on"></i><i></i><i></i><i></i></div><div class="btn"><svg><use href="#bubble"/></svg></div></div></div>
+        <div class="body"><div class="play">
+          <div class="sticker prompt tilt-l p-img"><img src="../../../apps/server/seed-assets/fish.svg" width="86" alt=""></div>
+          <div class="grid4">
+            <div class="sticker opt"><span class="word">dog</span></div><div class="sticker opt"><span class="word">fish</span></div>
+            <div class="sticker opt"><span class="word">bird</span></div><div class="sticker opt"><span class="word">cat</span></div>
+          </div></div></div>
+      </div>
+      <p><b>obrazek › napis.</b> Ten sam układ, odpowiedzi to napisy (krój Andika — „a” i „g” jak w elementarzu). Tak samo 🔊 › napis.</p>
+    </div>
+
+    <div class="shot">
+      <div class="frame tab">
+        <div class="bar"><div class="btn"><svg><use href="#back"/></svg></div><div style="display:flex;gap:10px;align-items:center"><div class="dots"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><div class="btn"><svg><use href="#bubble"/></svg></div></div></div>
+        <div class="body"><div class="play">
+          <div class="sticker prompt tilt-l p-txt"><span class="word" style="font-size:34px">bird</span></div>
+          <div class="grid4">
+            <div class="sticker opt"><img src="../../../apps/server/seed-assets/fish.svg" alt=""></div><div class="sticker opt"><img src="../../../apps/server/seed-assets/bird.svg" alt=""></div>
+            <div class="sticker opt"><img src="../../../apps/server/seed-assets/dog.svg" alt=""></div><div class="sticker opt"><img src="../../../apps/server/seed-assets/cat.svg" alt=""></div>
+          </div></div></div>
+      </div>
+      <p><b>napis › obrazek.</b> Napis-polecenie nie czyta się po dotknięciu — inaczej ćwiczenie zamienia się w słuchanie.</p>
+    </div>
+
+    <div class="shot">
+      <div class="frame tab">
+        <div class="bar"><div class="btn"><svg><use href="#back"/></svg></div><div style="display:flex;gap:10px;align-items:center"><div class="dots"><i class="on"></i><i></i><i></i><i></i></div><div class="btn"><svg><use href="#bubble"/></svg></div></div></div>
+        <div class="body"><div class="play">
+          <div class="sticker prompt tilt-l p-img"><img src="../../../apps/server/seed-assets/dog.svg" width="86" alt=""></div>
+          <div style="flex:1;display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;gap:10px;align-items:center"><div class="speaker small" style="width:58px;height:58px;transform:none"><svg><use href="#spk"/></svg></div><div class="sticker btn" style="width:56px;height:56px;color:var(--ok)"><svg style="width:30px;height:30px"><use href="#yes"/></svg></div></div>
+            <div style="display:flex;gap:10px;align-items:center"><div class="speaker small" style="width:58px;height:58px;transform:none;box-shadow:0 0 0 4px #1d355733"><svg><use href="#spk"/></svg></div><div class="sticker btn" style="width:56px;height:56px;color:var(--ok)"><svg style="width:30px;height:30px"><use href="#yes"/></svg></div></div>
+            <div style="display:flex;gap:10px;align-items:center"><div class="speaker small" style="width:58px;height:58px;transform:none"><svg><use href="#spk"/></svg></div><div class="sticker btn" style="width:56px;height:56px;color:var(--ok)"><svg style="width:30px;height:30px"><use href="#yes"/></svg></div></div>
+          </div></div></div>
+      </div>
+      <p><b>obrazek › 🔊.</b> Trzy głośniki z różnymi słowami. Dotknięcie głośnika = odsłuch (podświetlony ostatnio słuchany), zielony ✓ obok = „to ten”. Tak samo napis › 🔊.</p>
+    </div>
+  </div>
+
+  <!-- ===================== 3. INNE RODZAJE ===================== -->
+  <h2>3. Zgadza się? i łączenie liniami</h2>
+  <div class="row">
+    <div class="shot">
+      <div class="frame tab">
+        <div class="bar"><div class="btn"><svg><use href="#back"/></svg></div><div style="display:flex;gap:10px;align-items:center"><div class="dots"><i class="on"></i><i></i><i></i><i></i></div><div class="btn"><svg><use href="#bubble"/></svg></div></div></div>
+        <div class="body" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px">
+          <div style="display:flex;align-items:center;gap:16px">
+            <div class="sticker taped tilt-l p-img" style="padding:10px"><img src="../../../apps/server/seed-assets/banana.svg" width="84" alt=""></div>
+            <div class="speaker" style="width:64px;height:64px"><svg><use href="#spk"/></svg></div>
+          </div>
+          <div style="display:flex;gap:28px">
+            <div class="sticker btn" style="width:84px;height:62px;color:var(--ok)"><svg style="width:38px;height:38px"><use href="#yes"/></svg></div>
+            <div class="sticker btn" style="width:84px;height:62px;color:var(--oops)"><svg style="width:34px;height:34px"><use href="#no"/></svg></div>
+          </div>
+        </div>
+      </div>
+      <p><b>Zgadza się? 👍👎</b> Obrazek + słowo z głośnika (czasem celowo inne, np. banan i „apple”). Dziecko dotyka ✓ albo ✗. Najłatwiejsze, na rozgrzewkę.</p>
+    </div>
+
+    <div class="shot">
+      <div class="frame tab">
+        <div class="bar"><div class="btn"><svg><use href="#back"/></svg></div><div style="display:flex;gap:10px;align-items:center"><div class="dots"><i class="on"></i><i class="on"></i><i></i><i></i></div><div class="btn"><svg><use href="#bubble"/></svg></div></div></div>
+        <div class="body">
+          <svg viewBox="0 0 342 228" style="position:absolute;inset:0;width:100%;height:100%;z-index:1" aria-hidden="true">
+            <path d="M92 33 C150 40 190 88 246 92" fill="none" stroke="#1d3557" stroke-width="5" stroke-linecap="round"/>
+            <circle cx="92" cy="33" r="7" fill="#1d3557"/><circle cx="246" cy="92" r="7" fill="#1d3557"/>
+            <path d="M92 145 C140 150 170 175 214 178" fill="none" stroke="#1d3557" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 10"/>
+            <circle cx="92" cy="145" r="7" fill="#1d3557"/><circle cx="218" cy="180" r="13" fill="#ffd23f" stroke="#1d3557" stroke-width="3"/>
+          </svg>
+          <div style="position:absolute;left:0;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between;width:84px">
+            <div class="sticker" style="height:62px;display:grid;place-items:center;box-shadow:0 0 0 3px var(--ok),0 3px 7px #1d355726"><img src="../../../apps/server/seed-assets/cat.svg" width="46" alt=""></div>
+            <div class="sticker" style="height:62px;display:grid;place-items:center"><img src="../../../apps/server/seed-assets/dog.svg" width="46" alt=""></div>
+            <div class="sticker" style="height:62px;display:grid;place-items:center"><img src="../../../apps/server/seed-assets/fish.svg" width="46" alt=""></div>
+          </div>
+          <div style="position:absolute;right:0;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between;width:92px">
+            <div class="sticker" style="height:62px;display:grid;place-items:center"><span class="word" style="font-size:24px">fish</span></div>
+            <div class="sticker" style="height:62px;display:grid;place-items:center;box-shadow:0 0 0 3px var(--ok),0 3px 7px #1d355726"><span class="word" style="font-size:24px">cat</span></div>
+            <div class="sticker" style="height:62px;display:grid;place-items:center"><span class="word" style="font-size:24px">dog</span></div>
+          </div>
+        </div>
+      </div>
+      <p><b>Połącz liniami: obrazek ↔ napis.</b> Ciągnie się palcem albo myszką w dowolną stronę, linia wygląda jak kreska długopisem. Dobra para zostaje połączona i obwiedziona na zielono; zła linia „zwija się” z powrotem. Dotknięcie obrazka odtwarza słowo. Do 3–4 par na raz.</p>
+    </div>
+
+    <div class="shot">
+      <div class="frame tab">
+        <div class="bar"><div class="btn"><svg><use href="#back"/></svg></div><div style="display:flex;gap:10px;align-items:center"><div class="dots"><i class="on"></i><i></i><i></i><i></i></div><div class="btn"><svg><use href="#bubble"/></svg></div></div></div>
+        <div class="body">
+          <div style="position:absolute;left:0;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between;width:84px">
+            <div class="sticker" style="height:62px;display:grid;place-items:center"><img src="../../../apps/server/seed-assets/apple.svg" width="46" alt=""></div>
+            <div class="sticker" style="height:62px;display:grid;place-items:center"><img src="../../../apps/server/seed-assets/banana.svg" width="46" alt=""></div>
+            <div class="sticker" style="height:62px;display:grid;place-items:center"><img src="../../../apps/server/seed-assets/orange.svg" width="46" alt=""></div>
+          </div>
+          <div style="position:absolute;right:0;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;width:92px">
+            <div class="speaker small" style="width:62px;height:62px;transform:none"><svg><use href="#spk"/></svg></div>
+            <div class="speaker small" style="width:62px;height:62px;transform:none"><svg><use href="#spk"/></svg></div>
+            <div class="speaker small" style="width:62px;height:62px;transform:none"><svg><use href="#spk"/></svg></div>
+          </div>
+        </div>
+      </div>
+      <p><b>Połącz liniami: obrazek ↔ 🔊.</b> Głośniki po prawej trzeba najpierw odsłuchać (dotknięcie), potem przeciągnąć linię do obrazka.</p>
+    </div>
+  </div>
+
+  <!-- ===================== 4. NAGRODA i TELEFON ===================== -->
+  <h2>4. Koniec modułu i telefon</h2>
+  <div class="row">
+    <div class="shot">
+      <div class="frame tab">
+        <div class="body" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px">
+          <div class="sticker taped" style="width:128px;height:128px;display:grid;place-items:center;transform:rotate(-5deg)">
+            <svg viewBox="0 0 24 24" width="96" height="96"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z" fill="#ffd23f" stroke="#1d3557" stroke-width="1.3" stroke-linejoin="round"/></svg>
+          </div>
+          <div style="display:flex;gap:24px">
+            <div class="sticker btn" style="width:66px;height:56px"><svg style="width:30px;height:30px"><use href="#again"/></svg></div>
+            <div class="sticker btn" style="width:66px;height:56px"><svg style="width:26px;height:26px"><use href="#home"/></svg></div>
+          </div>
+        </div>
+      </div>
+      <p><b>Brawo!</b> Głos mówi „Brawo!”, gwiazda-naklejka wskakuje na kartkę (jedyna większa animacja w aplikacji). Przyciski: jeszcze raz / wróć do ćwiczeń.</p>
+    </div>
+
+    <div class="shot">
+      <div class="frame phone">
+        <div class="bar"><span></span><div class="btn"><svg><use href="#bubble"/></svg></div></div>
+        <div class="body" style="display:flex;flex-direction:column;align-items:center;gap:22px;padding-top:10px">
+          <div class="sticker taped tilt-l" style="width:120px;height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center"><img src="../../../apps/server/seed-assets/cat.svg" width="52" alt=""><span class="hand" style="font-size:28px;line-height:1">1</span></div>
+          <div class="sticker taped tilt-r" style="width:120px;height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center"><img src="../../../apps/server/seed-assets/apple.svg" width="52" alt=""><span class="hand" style="font-size:28px;line-height:1">2</span></div>
+          <div class="sticker taped" style="width:120px;height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center"><img src="../../../apps/server/seed-assets/bird.svg" width="52" alt=""><span class="hand" style="font-size:28px;line-height:1">3</span></div>
+        </div>
+      </div>
+      <p><b>Telefon: rozdziały</b> jeden pod drugim.</p>
+    </div>
+
+    <div class="shot">
+      <div class="frame phone">
+        <div class="bar"><div class="btn"><svg><use href="#back"/></svg></div><div class="dots"><i class="on"></i><i></i><i></i></div></div>
+        <div class="body"><div class="play">
+          <div class="speaker prompt" style="width:100px;height:100px"><svg><use href="#spk"/></svg></div>
+          <div class="grid4">
+            <div class="sticker opt"><img src="../../../apps/server/seed-assets/apple.svg" alt=""></div><div class="sticker opt"><img src="../../../apps/server/seed-assets/banana.svg" alt=""></div>
+            <div class="sticker opt"><img src="../../../apps/server/seed-assets/orange.svg" alt=""></div><div class="sticker opt"><img src="../../../apps/server/seed-assets/cat.svg" alt=""></div>
+          </div></div></div>
+      </div>
+      <p><b>Telefon: ćwiczenie</b> — głośnik u góry, odpowiedzi 2×2 pod kciukiem.</p>
+    </div>
+
+    <div class="shot">
+      <div class="frame phone">
+        <div class="bar"><div class="btn"><svg><use href="#back"/></svg></div><div class="dots"><i class="on"></i><i></i><i></i></div></div>
+        <div class="body">
+          <svg viewBox="0 0 162 360" style="position:absolute;inset:0;width:100%;height:100%;z-index:1" aria-hidden="true"><path d="M60 40 C90 60 80 160 104 178" fill="none" stroke="#1d3557" stroke-width="4" stroke-linecap="round"/><circle cx="60" cy="40" r="6" fill="#1d3557"/><circle cx="104" cy="178" r="6" fill="#1d3557"/></svg>
+          <div style="position:absolute;left:0;top:10px;bottom:30px;display:flex;flex-direction:column;justify-content:space-between;width:66px">
+            <div class="sticker" style="height:66px;display:grid;place-items:center"><img src="../../../apps/server/seed-assets/cat.svg" width="42" alt=""></div>
+            <div class="sticker" style="height:66px;display:grid;place-items:center"><img src="../../../apps/server/seed-assets/fish.svg" width="42" alt=""></div>
+            <div class="sticker" style="height:66px;display:grid;place-items:center"><img src="../../../apps/server/seed-assets/dog.svg" width="42" alt=""></div>
+          </div>
+          <div style="position:absolute;right:0;top:10px;bottom:30px;display:flex;flex-direction:column;justify-content:space-between;width:72px">
+            <div class="sticker" style="height:66px;display:grid;place-items:center"><span class="word" style="font-size:20px">dog</span></div>
+            <div class="sticker" style="height:66px;display:grid;place-items:center"><span class="word" style="font-size:20px">cat</span></div>
+            <div class="sticker" style="height:66px;display:grid;place-items:center"><span class="word" style="font-size:20px">fish</span></div>
+          </div>
+        </div>
+      </div>
+      <p><b>Telefon: łączenie</b> — 3 pary na ekran.</p>
+    </div>
+  </div>
+</div>
+</body>
+</html>

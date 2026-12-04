@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/dist", "!**/drizzle", "!**/seed-assets", "!**/*.md"]
+    "includes": ["**", "!**/dist", "!**/drizzle", "!**/seed-assets", "!**/*.md", "!docs/superpowers/mockups"]
   },
   "formatter": {
     "enabled": true,
