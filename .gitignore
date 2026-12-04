@@ -17,3 +17,6 @@ test-results/
 # media generowane lokalnie
 /data/
 /media/
+
+# lokalny workspace wykonawcy planów
+.superpowers/
