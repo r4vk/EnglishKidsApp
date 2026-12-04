@@ -1,0 +1,23 @@
+# Środowisko deweloperskie. Hasło `dev` jest celowo deweloperskie — w prod aplikacja go odrzuci.
+name: englishkids
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ek
+      POSTGRES_PASSWORD: dev
+      POSTGRES_DB: englishkids
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ek -d englishkids"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:
