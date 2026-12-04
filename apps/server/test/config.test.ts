@@ -45,6 +45,28 @@ describe("loadConfig", () => {
     }
   });
 
+  it("has OpenAI model and worker defaults", () => {
+    const c = loadConfig({});
+    expect(c.openai).toEqual({
+      visionModel: "gpt-5-mini",
+      imageModel: "gpt-image-2",
+      imageQuality: "medium",
+      ttsMode: "speech",
+      ttsModel: "gpt-4o-mini-tts",
+      ttsVoice: "fable",
+    });
+    expect(c.workerPollMs).toBe(2000);
+  });
+
+  it("picks the chat audio model for chat-audio speech", () => {
+    expect(loadConfig({ EK_OPENAI_TTS_MODE: "chat-audio" }).openai.ttsModel).toBe("gpt-audio-1.5");
+    expect(loadConfig({ EK_OPENAI_TTS_MODE: "chat-audio", EK_OPENAI_TTS_MODEL: "x" }).openai.ttsModel).toBe("x");
+  });
+
+  it("rejects an unknown image quality", () => {
+    expect(() => loadConfig({ EK_OPENAI_IMAGE_QUALITY: "ultra" })).toThrow(ConfigError);
+  });
+
   it("rejects unknown app env", () => {
     expect(() => loadConfig({ EK_APP_ENV: "staging" })).toThrow(ConfigError);
   });

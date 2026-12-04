@@ -1,0 +1,26 @@
+import { readFileSync } from "node:fs";
+import sharp from "sharp";
+import { describe, expect, it } from "vitest";
+import { mockProvider } from "../src/ai/mock-provider.js";
+
+const ai = mockProvider();
+const input = (title: string) => ({ word: "apple", hint: null, title, image: new Uint8Array(), mime: "image/webp" });
+
+describe("mock AI provider", () => {
+  it("mock scores a matching title high and others low", async () => {
+    expect((await ai.scoreImage(input("Red Apple"), { usd: 0 })).score).toBe(9);
+    expect((await ai.scoreImage(input("A dog"), { usd: 0 })).score).toBe(2);
+  });
+
+  it("mock generates two different images that sharp can read", async () => {
+    const [a, b] = await ai.generateImages({ word: "kiwi", hint: null }, { usd: 0 });
+    expect(Buffer.from(a!).equals(Buffer.from(b!))).toBe(false);
+    expect((await sharp(a!).metadata()).width).toBeGreaterThan(0);
+  });
+
+  it("mock speaks the seed recording of a known word", async () => {
+    const seed = readFileSync(new URL("../seed-assets/cat.mp3", import.meta.url));
+    expect(Buffer.from(await ai.speak("cat", { usd: 0 })).equals(seed)).toBe(true);
+    expect((await ai.speak("kiwi", { usd: 0 })).length).toBeGreaterThan(0);
+  });
+});

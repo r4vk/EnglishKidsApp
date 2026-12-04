@@ -18,6 +18,18 @@ export interface Config {
   aiProvider: "mock" | "openai";
   openaiApiKey: string | null;
   monthlyBudgetUsd: number;
+  openai: OpenAiConfig;
+  workerPollMs: number;
+}
+
+export interface OpenAiConfig {
+  visionModel: string;
+  imageModel: string;
+  imageQuality: "low" | "medium" | "high";
+  /** speech: /v1/audio/speech; chat-audio: Chat Completions with audio output (for after speech models retire). */
+  ttsMode: "speech" | "chat-audio";
+  ttsModel: string;
+  ttsVoice: string;
 }
 
 export class ConfigError extends Error {
@@ -51,7 +63,16 @@ const Env = z.object({
   EK_AI_PROVIDER: z.enum(["mock", "openai"]).default("mock"),
   EK_OPENAI_API_KEY: optional,
   EK_MONTHLY_BUDGET_USD: z.coerce.number().nonnegative().default(5),
+  EK_OPENAI_VISION_MODEL: z.string().default("gpt-5-mini"),
+  EK_OPENAI_IMAGE_MODEL: z.string().default("gpt-image-2"),
+  EK_OPENAI_IMAGE_QUALITY: z.enum(["low", "medium", "high"]).default("medium"),
+  EK_OPENAI_TTS_MODE: z.enum(["speech", "chat-audio"]).default("speech"),
+  EK_OPENAI_TTS_MODEL: optional,
+  EK_OPENAI_TTS_VOICE: z.string().default("fable"),
+  EK_WORKER_POLL_MS: z.coerce.number().int().positive().default(2000),
 });
+
+const DEFAULT_TTS_MODEL = { speech: "gpt-4o-mini-tts", "chat-audio": "gpt-audio-1.5" } as const;
 
 const DEV_PASSWORD = "dev";
 
@@ -95,6 +116,15 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     aiProvider: e.EK_AI_PROVIDER,
     openaiApiKey: e.EK_OPENAI_API_KEY,
     monthlyBudgetUsd: e.EK_MONTHLY_BUDGET_USD,
+    openai: {
+      visionModel: e.EK_OPENAI_VISION_MODEL,
+      imageModel: e.EK_OPENAI_IMAGE_MODEL,
+      imageQuality: e.EK_OPENAI_IMAGE_QUALITY,
+      ttsMode: e.EK_OPENAI_TTS_MODE,
+      ttsModel: e.EK_OPENAI_TTS_MODEL ?? DEFAULT_TTS_MODEL[e.EK_OPENAI_TTS_MODE],
+      ttsVoice: e.EK_OPENAI_TTS_VOICE,
+    },
+    workerPollMs: e.EK_WORKER_POLL_MS,
   };
   if (config.appEnv === "prod") {
     const problems = prodProblems(config);
