@@ -96,6 +96,24 @@ describe("admin access", () => {
     expect((await post({ "Sec-Fetch-Site": "same-origin" })).status).not.toBe(403);
   });
 
+  // Behind the Cloudflare Tunnel the app gets plain http from cloudflared, while the browser's Origin is https.
+  it("accepts a panel write that came through the tunnel", async () => {
+    const a = app(devConfig());
+    const post = (headers: Record<string, string>) =>
+      a.request("http://english.example.org/api/admin/chapters", {
+        method: "POST",
+        headers: { Host: "english.example.org", "Content-Type": "application/json", ...headers },
+        body: JSON.stringify({ number: 1, title: "x" }),
+      });
+    expect((await post({ Origin: "https://english.example.org", "Sec-Fetch-Site": "same-origin" })).status).toBe(201);
+    expect((await post({ Origin: "https://english.example.org" })).status).not.toBe(403);
+    expect((await post({ Origin: "https://evil.example" })).status).toBe(403);
+    expect((await post({ Origin: "https://english.example.org.evil.example" })).status).toBe(403);
+    // the browser's own verdict wins when it gives one
+    expect((await post({ Origin: "https://english.example.org", "Sec-Fetch-Site": "cross-site" })).status).toBe(403);
+    expect((await post({ Origin: "https://english.example.org", "Sec-Fetch-Site": "same-site" })).status).toBe(403);
+  });
+
   it("public routes stay open", async () => {
     expect((await app(prodConfig()).request("/api/content")).status).toBe(200);
   });

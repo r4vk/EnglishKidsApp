@@ -43,16 +43,28 @@ export function accessAuth(config: Config, opts: { jwks?: JWTVerifyGetKey } = {}
 
 const WRITES = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
+function hostOf(url: string): string | null {
+  try {
+    return new URL(url).host;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * The Access cookie is sent with cross-site form posts too, so a write must prove it comes from the panel:
- * an Origin equal to ours, or the browser's own Sec-Fetch-Site: same-origin.
+ * The Access cookie is sent with cross-site form posts too, so a write must prove it comes from the panel.
+ * The browser's own Sec-Fetch-Site decides when present; otherwise the Origin's host must be the host the
+ * request was sent to. Only the host is compared: behind the Cloudflare Tunnel the app receives plain http
+ * from cloudflared, while the browser's Origin says https.
  */
 export function sameOriginWrites(): MiddlewareHandler {
   return async (c, next) => {
     if (WRITES.has(c.req.method)) {
-      const origin = c.req.header("origin");
       const site = c.req.header("sec-fetch-site");
-      const ok = origin ? origin === new URL(c.req.url).origin : site === "same-origin";
+      const origin = c.req.header("origin");
+      const ok = site
+        ? site === "same-origin"
+        : origin !== undefined && hostOf(origin) === (c.req.header("host") ?? hostOf(c.req.url));
       if (!ok) return c.json({ error: "cross_site" }, 403);
     }
     await next();
