@@ -76,3 +76,14 @@ test("navigation falls back to the cached shell only on a server error", () => {
   expect(navigationFallback(200)).toBe(false);
   expect(navigationFallback(404)).toBe(false);
 });
+
+// Cloudflare Access must see every admin page load (it redirects to its login); a cached shell would skip it.
+test("admin navigation is never served from cache", () => {
+  const nav = (path: string) =>
+    routeRequest({ url: `${origin}${path}`, method: "GET", mode: "navigate", hasRange: false }, origin);
+  expect(nav("/admin")).toBe("passthrough");
+  expect(nav("/admin/")).toBe("passthrough");
+  expect(nav("/admin/chapters/3")).toBe("passthrough");
+  expect(nav("/adminx")).toBe("navigation");
+  expect(nav("/")).toBe("navigation");
+});

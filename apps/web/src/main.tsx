@@ -2,18 +2,29 @@ import "@fontsource/andika/latin-400.css";
 import "@fontsource/andika/latin-700.css";
 import "@fontsource/patrick-hand/latin-400.css";
 import "./ui/theme.css";
-import { StrictMode } from "react";
+import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.js";
+import { isAdminPath } from "./admin/paths.js";
 import { registerServiceWorker } from "./sw/register.js";
+
+// The admin panel is a separate chunk: children never download it, and it never registers the service worker.
+const AdminApp = lazy(() => import("./admin/AdminApp.js"));
+const admin = isAdminPath(window.location.pathname);
 
 const root = document.getElementById("root");
 if (root) {
   createRoot(root).render(
     <StrictMode>
-      <App />
+      {admin ? (
+        <Suspense fallback={null}>
+          <AdminApp />
+        </Suspense>
+      ) : (
+        <App />
+      )}
     </StrictMode>,
   );
 }
 
-registerServiceWorker();
+if (!admin) registerServiceWorker();
