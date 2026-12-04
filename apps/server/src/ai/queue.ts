@@ -90,13 +90,16 @@ export async function requeueStale(db: Db, olderThan: Date): Promise<number> {
   return failed.length + queued.length;
 }
 
-/** What this UTC month's jobs cost so far. */
+/**
+ * What was spent this UTC month. Counted by when a job last ran (updated_at), not when it was queued: a backlog
+ * queued while last month's budget was spent still counts against the month in which it runs.
+ */
 export async function monthSpentUsd(db: Db, now: Date = new Date()): Promise<number> {
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const [row] = await db
     .select({ total: sum(jobs.costUsd) })
     .from(jobs)
-    .where(gte(jobs.createdAt, start));
+    .where(gte(jobs.updatedAt, start));
   return Number(row?.total ?? 0);
 }
 

@@ -46,15 +46,18 @@ export function WordRow({ word: w, isCover, isFirst, isLast, busy, api, act, onS
   const failed = w.jobs.filter((j) => j.status === "failed");
   const active = (type: JobType) => w.jobs.some((j) => j.type === type && j.status !== "failed");
 
-  /** New AI output for this word; an approved word leaves the exercises until approved again. */
-  const regenerate = (start: (id: number) => Promise<unknown>) => () => {
-    if (
-      w.status === "approved" &&
-      !window.confirm(`„${w.text}” zniknie z ćwiczeń do ponownego zatwierdzenia. Kontynuować?`)
-    )
-      return;
-    void act(() => start(w.id));
-  };
+  /** New AI output for this word. A new recording takes an approved word out of the exercises until approved again. */
+  const regenerate =
+    (start: (id: number) => Promise<unknown>, replacesRecording = false) =>
+    () => {
+      if (
+        replacesRecording &&
+        w.status === "approved" &&
+        !window.confirm(`„${w.text}” zniknie z ćwiczeń do ponownego zatwierdzenia. Kontynuować?`)
+      )
+        return;
+      void act(() => start(w.id));
+    };
 
   const save = async () => {
     const textChanged = text.trim() !== w.text;
@@ -148,8 +151,14 @@ export function WordRow({ word: w, isCover, isFirst, isLast, busy, api, act, onS
           <button
             type="button"
             className="admin-primary"
-            disabled={busy || !complete}
-            title={complete ? undefined : "Najpierw obrazek i nagranie"}
+            disabled={busy || !complete || active("generate_audio")}
+            title={
+              !complete
+                ? "Najpierw obrazek i nagranie"
+                : active("generate_audio")
+                  ? "Poczekaj na nową wymowę"
+                  : undefined
+            }
             onClick={() => act(() => api.approveWord(w.id))}
           >
             Zatwierdź
@@ -228,7 +237,11 @@ export function WordRow({ word: w, isCover, isFirst, isLast, busy, api, act, onS
           <button type="button" disabled={busy || active("generate_image")} onClick={regenerate(api.generateImage)}>
             Wygeneruj obrazek AI
           </button>
-          <button type="button" disabled={busy || active("generate_audio")} onClick={regenerate(api.generateAudio)}>
+          <button
+            type="button"
+            disabled={busy || active("generate_audio")}
+            onClick={regenerate(api.generateAudio, true)}
+          >
             Wygeneruj wymowę ponownie
           </button>
         </div>

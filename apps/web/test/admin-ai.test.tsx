@@ -97,17 +97,28 @@ describe("AI pipeline in the chapter page", () => {
     expect(within(r).getByRole("button", { name: "Szukaj obrazków ponownie" })).toBeEnabled();
   });
 
-  test("regenerating an approved word asks first", async () => {
+  test("new pronunciation for an approved word asks first; new pictures do not", async () => {
     const api = fakeApi({ chapter: vi.fn(async () => detail([complete({ status: "approved" })])) });
     render(<ChapterPage api={api} chapterId={1} onBack={() => {}} />);
     const r = await row("cat");
     await userEvent.click(within(r).getByText("Obrazek i nagranie"));
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     await userEvent.click(within(r).getByRole("button", { name: "Wygeneruj obrazek AI" }));
-    expect(api.generateImage).not.toHaveBeenCalled();
-    await userEvent.click(within(r).getByRole("button", { name: "Wygeneruj obrazek AI" }));
     expect(api.generateImage).toHaveBeenCalledWith(10);
+    expect(confirm).not.toHaveBeenCalled();
+    await userEvent.click(within(r).getByRole("button", { name: "Wygeneruj wymowę ponownie" }));
+    expect(api.generateAudio).not.toHaveBeenCalled();
+    await userEvent.click(within(r).getByRole("button", { name: "Wygeneruj wymowę ponownie" }));
+    expect(api.generateAudio).toHaveBeenCalledWith(10);
     expect(confirm).toHaveBeenCalledTimes(2);
+  });
+
+  test("Zatwierdź waits while pronunciation is being generated", async () => {
+    const busy = complete({ status: "processing", jobs: [{ type: "generate_audio", status: "queued", error: null }] });
+    render(
+      <ChapterPage api={fakeApi({ chapter: vi.fn(async () => detail([busy])) })} chapterId={1} onBack={() => {}} />,
+    );
+    expect(within(await row("cat")).getByRole("button", { name: "Zatwierdź" })).toBeDisabled();
   });
 
   test("the budget banner appears when the budget is exhausted", async () => {

@@ -113,15 +113,19 @@ describe("job queue", () => {
     const now = new Date("2026-12-15T12:00:00Z");
     const a = await enqueue(db, "find_images", wordId);
     const b = await enqueue(db, "generate_audio", wordId);
-    await db
-      .update(jobs)
-      .set({ costUsd: "1.5", createdAt: new Date("2026-12-01T00:00:00Z") })
-      .where(eq(jobs.id, a));
-    await db
-      .update(jobs)
-      .set({ costUsd: "2", createdAt: new Date("2026-11-30T23:59:59Z") })
-      .where(eq(jobs.id, b));
+    await db.execute(sql`UPDATE jobs SET cost_usd = 1.5, updated_at = '2026-12-01T00:00:00Z' WHERE id = ${a}`);
+    await db.execute(sql`UPDATE jobs SET cost_usd = 2, updated_at = '2026-11-30T23:59:59Z' WHERE id = ${b}`);
     expect(await monthSpentUsd(db, now)).toBeCloseTo(1.5);
+  });
+
+  it("a backlog job queued last month counts in the month it ran", async () => {
+    const id = await enqueue(db, "find_images", wordId);
+    await db.execute(
+      sql`UPDATE jobs SET created_at = now() - interval '40 days', run_after = now() - interval '40 days'`,
+    );
+    await claimNext(db, new Date(Date.now() + 1000));
+    await completeJob(db, id, 2);
+    expect(await monthSpentUsd(db)).toBeCloseTo(2);
   });
 
   it("deleting a word keeps its jobs and their cost", async () => {

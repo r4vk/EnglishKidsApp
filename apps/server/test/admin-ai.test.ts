@@ -35,21 +35,30 @@ describe("admin AI pipeline", () => {
     expect(await queuedTypes()).toEqual(["find_images", "generate_audio"]);
   });
 
-  it("changing the text queues new pronunciation only", async () => {
+  it("changing the text queues a new pronunciation and a new image search", async () => {
     const ch = await makeChapter(db, { number: 1, words: [{ text: "cat" }] });
     await word("PATCH", `/words/${ch.words[0]!.id}`, { aiHint: "zwierzę" });
     expect(await queuedTypes()).toEqual([]);
     const res = await word("PATCH", `/words/${ch.words[0]!.id}`, { text: "kitten" });
     expect(res.word?.status).toBe("processing");
-    expect(await queuedTypes()).toEqual(["generate_audio"]);
+    expect(await queuedTypes()).toEqual(["find_images", "generate_audio"]);
   });
 
-  it("search-images on an approved word takes the approval away and invalidates content", async () => {
+  it("picture jobs keep an approved word approved, since they only add candidates", async () => {
     const ch = await makeChapter(db, { number: 1, words: [{ text: "cat" }] });
     t.invalidate.mockClear();
     const res = await word("POST", `/words/${ch.words[0]!.id}/search-images`);
     expect(res.status).toBe(200);
-    expect(res.word).toMatchObject({ status: "processing", jobs: [{ type: "find_images", status: "queued" }] });
+    expect(res.word).toMatchObject({ status: "approved", jobs: [{ type: "find_images", status: "queued" }] });
+    await word("POST", `/words/${ch.words[0]!.id}/generate-image`);
+    expect(t.invalidate).not.toHaveBeenCalled();
+  });
+
+  it("generate-audio on an approved word takes the approval away and invalidates content", async () => {
+    const ch = await makeChapter(db, { number: 1, words: [{ text: "cat" }] });
+    t.invalidate.mockClear();
+    const res = await word("POST", `/words/${ch.words[0]!.id}/generate-audio`);
+    expect(res.word).toMatchObject({ status: "processing", jobs: [{ type: "generate_audio", status: "queued" }] });
     expect(t.invalidate).toHaveBeenCalled();
   });
 

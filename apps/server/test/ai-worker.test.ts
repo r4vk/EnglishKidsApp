@@ -92,9 +92,14 @@ describe("worker", () => {
   it("the budget is free again in a new month", async () => {
     await newWord("apple");
     const lastMonth = new Date(Date.now() - 40 * 86_400_000);
-    await db
-      .insert(jobs)
-      .values({ type: "find_images", wordId: null, status: "done", costUsd: "5", createdAt: lastMonth });
+    await db.insert(jobs).values({
+      type: "find_images",
+      wordId: null,
+      status: "done",
+      costUsd: "5",
+      createdAt: lastMonth,
+      updatedAt: lastMonth,
+    });
     expect(await workerTick(deps({ budgetUsd: 5, now: () => new Date(Date.now() + 1000) }))).toBe("ran");
   });
 

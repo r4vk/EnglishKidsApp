@@ -19,11 +19,14 @@ async function startJobs(db: Db, wordId: number, types: JobType[]): Promise<void
 export function wordRoutes({ db, content }: AdminDeps): Hono<AdminEnv> {
   const changed = () => content.invalidate();
 
-  /** Admin asked for new AI output: an approved word loses its approval first, so the worker may replace its files. */
+  /**
+   * Admin asked for new AI output. Picture jobs only add candidates to an approved word, so it stays approved;
+   * a new recording replaces the old one, so the word loses its approval first and the worker may set it.
+   */
   const regenerate = (type: JobType) => async (c: Context<AdminEnv>) => {
     const id = idParam(c, "id");
     const row = await wordRow(db, id);
-    if (row.status === "approved") {
+    if (type === "generate_audio" && row.status === "approved") {
       const status = wordStatus({
         hasImage: row.imageAssetId !== null,
         hasAudio: row.audioAssetId !== null,
@@ -75,7 +78,8 @@ export function wordRoutes({ db, content }: AdminDeps): Hono<AdminEnv> {
       }
       if (Object.keys(set).length > 0) {
         await db.update(words).set(set).where(eq(words.id, id));
-        if (set.text !== undefined) await startJobs(db, id, ["generate_audio"]);
+        // Spec 7.2.6: new text, new pronunciation and a new picture search (the current picture stays).
+        if (set.text !== undefined) await startJobs(db, id, ["find_images", "generate_audio"]);
         changed();
       }
       return c.json(await wordOr404(db, id));

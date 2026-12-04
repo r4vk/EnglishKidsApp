@@ -68,6 +68,9 @@ async function findImages({ db, mediaDir, ai, images }: JobDeps, word: WordRow, 
     );
     scored.push({ hit, pic, score, reason });
   }
+  // The admin may have changed the text meanwhile; that change queued a new search already.
+  const now = await currentWord(db, word.id);
+  if (!now || now.text !== word.text) return;
   const best = scored
     .filter((s) => s.score >= SCORE_THRESHOLD)
     .sort((a, b) => b.score - a.score)

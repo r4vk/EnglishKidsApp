@@ -147,6 +147,22 @@ describe("find_images", () => {
     expect(queued).toEqual([{ type: "generate_image", status: "queued" }]);
   });
 
+  it("find_images discards results for text that changed meanwhile", async () => {
+    const w = await wordWith({ text: "bta" });
+    const { ai, images } = fakes(["s9"]);
+    const slow: ImageSource = {
+      ...images,
+      async search(q) {
+        await db.update(words).set({ text: "bat" }).where(eq(words.id, w.id));
+        return images.search(q);
+      },
+    };
+    await run({ ai, images: slow }, "find_images", w.id);
+    expect(await candidateRows(w.id)).toEqual([]);
+    expect((await wordRow(w.id)).imageAssetId).toBeNull();
+    expect(await db.select().from(jobs)).toEqual([]);
+  });
+
   it("find_images stores licence, author and source of each candidate", async () => {
     const w = await wordWith();
     await run(fakes(["s8"]), "find_images", w.id);
