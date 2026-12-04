@@ -248,7 +248,7 @@ VM OCI (arm64)
 | Warstwa | Wybór |
 |---|---|
 | Język | TypeScript wszędzie; monorepo pnpm: `apps/server`, `apps/web`, `packages/shared` (typy, walidacja Zod) [propozycja] |
-| Backend | Node 22 LTS, Hono, Drizzle ORM + migracje drizzle-kit, Zod do walidacji wejścia i konfiguracji [propozycja] |
+| Backend | Node 26 LTS, Hono, Drizzle ORM + migracje drizzle-kit, Zod do walidacji wejścia i konfiguracji [propozycja] |
 | Kolejka zadań | w Postgresie (tabela `Job` z `FOR UPDATE SKIP LOCKED` albo biblioteka pg-boss); bez Redisa [propozycja] |
 | Obrazy | `sharp` (skalowanie, WebP; działa na arm64) [propozycja] |
 | Frontend | React + Vite, jedna SPA z dwiema sekcjami (`/` dziecko, `/admin`) [propozycja] |
