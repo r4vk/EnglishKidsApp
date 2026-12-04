@@ -28,7 +28,9 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
   const [busy, setBusy] = useState(false);
   const [renaming, setRenaming] = useState<{ number: string; title: string } | null>(null);
   // Which word shows its details, and which groups are open: page state, so a refresh never folds them.
-  const [expandedId, setExpandedId] = useState<number | null>(null);
+  // The open word stays in the group it was opened in, so a status change on refresh does not move it away
+  // (and drop what the admin was typing) until it is closed.
+  const [expanded, setExpanded] = useState<{ id: number; group: Group } | null>(null);
   const [groupOpen, setGroupOpen] = useState<Record<Group, boolean>>({ review: false, working: true, approved: false });
   // Words waiting for a look, shown one at a time; `reviewing` stays true once there was something to look at.
   const [queue, setQueue] = useState<number[]>([]);
@@ -233,7 +235,8 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
             <p>Ten rozdział nie ma jeszcze słówek.</p>
           ) : (
             (["review", "working", "approved"] as const).map((group) => {
-              const list = chapter.words.map((w, i) => ({ w, i })).filter(({ w }) => groupOf(w) === group);
+              const placeOf = (w: AdminWord) => (expanded?.id === w.id ? expanded.group : groupOf(w));
+              const list = chapter.words.map((w, i) => ({ w, i })).filter(({ w }) => placeOf(w) === group);
               if (list.length === 0) return null;
               return (
                 <details
@@ -253,8 +256,8 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
                       <WordRow
                         key={w.id}
                         word={w}
-                        expanded={expandedId === w.id}
-                        onToggle={() => setExpandedId((id) => (id === w.id ? null : w.id))}
+                        expanded={expanded?.id === w.id}
+                        onToggle={() => setExpanded((e) => (e?.id === w.id ? null : { id: w.id, group }))}
                         isCover={w.id === coverId}
                         isFirst={i === 0}
                         isLast={i === chapter.words.length - 1}

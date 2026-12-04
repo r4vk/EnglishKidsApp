@@ -49,6 +49,7 @@ export function wordRoutes({ db, content }: AdminDeps): Hono<AdminEnv> {
   const regenerate = (type: JobType) => async (c: Context<AdminEnv>) => {
     const id = idParam(c, "id");
     const row = await wordRow(db, id);
+    if (row.text === null) throw new HttpError(409, "no_english"); // pictures and voice are for the English word
     if (type === "generate_audio" && row.status === "approved") {
       const status = wordStatus({
         hasImage: row.imageAssetId !== null,
@@ -141,8 +142,12 @@ export function wordRoutes({ db, content }: AdminDeps): Hono<AdminEnv> {
     .post("/words/:id/generate-audio", regenerate("generate_audio"))
     .post("/words/:id/retry", async (c) => {
       const id = idParam(c, "id");
-      await wordRow(db, id);
-      const failed = (await wordJobs(db, id)).filter((j) => j.status === "failed").map((j) => j.type);
+      const row = await wordRow(db, id);
+      const failed = (await wordJobs(db, id))
+        .filter((j) => j.status === "failed")
+        .map((j) => j.type)
+        // Without English only the translation can run; the word's other jobs start once it lands.
+        .filter((type) => row.text !== null || type === "translate");
       if (failed.length === 0) throw new HttpError(409, "nothing_to_retry");
       await startJobs(db, id, failed);
       return c.json(await wordOr404(db, id));
@@ -171,6 +176,8 @@ export function wordRoutes({ db, content }: AdminDeps): Hono<AdminEnv> {
     .post("/words/:id/approve", async (c) => {
       const id = idParam(c, "id");
       const row = await wordRow(db, id);
+      // The admin approves what children will see; without English there is nothing to see yet.
+      if (row.text === null) throw new HttpError(409, "no_english");
       const status = wordStatus({
         hasImage: row.imageAssetId !== null,
         hasAudio: row.audioAssetId !== null,

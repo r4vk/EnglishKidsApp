@@ -3,6 +3,7 @@ import { AdminApiError } from "./api.js";
 const MESSAGES: Record<string, string> = {
   number_taken: "Rozdział o tym numerze już istnieje.",
   too_few_words: "Do publikacji potrzeba co najmniej 2 zatwierdzonych słówek z obrazkiem i nagraniem.",
+  no_english: "Słówko nie ma jeszcze angielskiego. Wpisz je albo poczekaj na tłumaczenie.",
   incomplete: "Słówko potrzebuje obrazka i nagrania, zanim da się je zatwierdzić.",
   unsupported_media: "Tego pliku nie da się użyć. Obrazek: JPG, PNG, WebP, GIF lub SVG. Nagranie: MP3.",
   too_large: "Plik jest za duży (obrazek do 10 MB, nagranie do 2 MB).",

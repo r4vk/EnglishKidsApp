@@ -32,6 +32,18 @@ function server(start: AdminWord[], status: "draft" | "published" = "draft") {
     });
   const api = fakeApi({
     chapter: vi.fn(async () => load()),
+    searchImages: vi.fn(async (id: number) => {
+      words = words.map((w) =>
+        w.id === id
+          ? {
+              ...w,
+              status: "processing" as const,
+              jobs: [{ type: "find_images" as const, status: "running" as const, error: null }],
+            }
+          : w,
+      );
+      return words.find((w) => w.id === id) as AdminWord;
+    }),
     approveWord: vi.fn(async (id: number) => {
       words = words.map((w) => (w.id === id ? { ...w, status: "approved" as const } : w));
       return words.find((w) => w.id === id) as AdminWord;
@@ -127,5 +139,32 @@ describe("one-by-one review", () => {
     await userEvent.click(within(await card()).getByRole("button", { name: "Zatwierdź" }));
     expect(await screen.findByText("Wszystko sprawdzone")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Opublikuj rozdział" })).not.toBeInTheDocument();
+  });
+
+  test("a fix started from Popraw keeps the word on the card, details open", async () => {
+    server([ready(1, "cat"), ready(2, "dog")]);
+    await userEvent.click(within(await card()).getByRole("button", { name: "Popraw" }));
+    await userEvent.click(within(await card()).getByRole("button", { name: "Szukaj obrazków ponownie" }));
+    expect(await shown()).toBe("cat");
+    expect(within(await card()).getByLabelText("Angielski")).toHaveValue("cat");
+  });
+
+  test("Zatwierdź on the card waits until the word has a picture and a recording again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // A word still translating keeps the page polling.
+    const busy = word({ id: 9, text: null, textPl: "ryba", status: "processing" });
+    const translating = { ...busy, jobs: [{ type: "translate" as const, status: "running" as const, error: null }] };
+    const { set } = server([ready(1, "cat"), ready(2, "dog"), translating]);
+    expect(await shown()).toBe("cat");
+    const reworked = ready(1, "kitten", null, {
+      status: "processing",
+      audioUrl: null,
+      jobs: [{ type: "find_images", status: "running", error: null }],
+    });
+    set([reworked, ready(2, "dog"), translating]);
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(await shown()).toBe("kitten");
+    expect(within(await card()).getByRole("button", { name: "Zatwierdź" })).toBeDisabled();
+    vi.useRealTimers();
   });
 });

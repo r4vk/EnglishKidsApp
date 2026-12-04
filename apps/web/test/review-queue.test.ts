@@ -32,4 +32,12 @@ describe("review queue", () => {
     expect(nextQueue([1, 2, 3], words, [])).toEqual([2]);
     expect(nextQueue([1, 2], [ready(2)], [])).toEqual([2]); // 1 was deleted
   });
+
+  test("nextQueue keeps the word on screen while the admin fixes it", () => {
+    const reworked = { ...ready(1), status: "processing" as const };
+    expect(nextQueue([1, 2], [reworked, ready(2)], [])).toEqual([1, 2]);
+    expect(nextQueue([1, 2], [{ ...ready(1), status: "approved" as const }, ready(2)], [])).toEqual([2]);
+    expect(nextQueue([1, 2], [reworked, ready(2)], [1])).toEqual([2]); // skipped while not ready: off the queue
+    expect(nextQueue([2, 1], [reworked, ready(2)], [])).toEqual([2]); // only the word on screen stays
+  });
 });

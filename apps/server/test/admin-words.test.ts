@@ -95,6 +95,14 @@ describe("admin words", () => {
     expect(t.invalidate).toHaveBeenCalled();
   });
 
+  it("a word without English cannot be approved, even with its own picture and recording", async () => {
+    const ch = await makeChapter(db, { number: 1, words: [{ text: null, textPl: "kot", approved: false }] });
+    expect(await t.json("POST", `/words/${ch.words[0]?.id}/approve`)).toEqual({
+      status: 409,
+      body: { error: "no_english" },
+    });
+  });
+
   it("selecting a candidate sets the picture and asks for review", async () => {
     const ch = await makeChapter(db, { number: 1, words: [{ text: "a" }, { text: "b" }] });
     const [a, b] = ch.words;

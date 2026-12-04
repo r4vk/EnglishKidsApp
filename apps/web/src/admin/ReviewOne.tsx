@@ -20,6 +20,7 @@ interface Props {
 export function ReviewOne({ word: w, position, total, busy, api, act, onApprove, onSkip }: Props) {
   const [fixing, setFixing] = useState(false);
   const recording = w.jobs.some((j) => j.type === "generate_audio" && j.status !== "failed");
+  const complete = w.text !== null && w.imageUrl !== null && w.audioUrl !== null;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new word is played once; a refresh of it is not
   useEffect(() => {
@@ -53,7 +54,12 @@ export function ReviewOne({ word: w, position, total, busy, api, act, onApprove,
             )}
           </div>
           <div className="admin-review-actions">
-            <button type="button" className="admin-primary" disabled={busy || recording} onClick={onApprove}>
+            <button
+              type="button"
+              className="admin-primary"
+              disabled={busy || recording || !complete}
+              onClick={onApprove}
+            >
               Zatwierdź
             </button>
             <button type="button" aria-expanded={fixing} disabled={busy} onClick={() => setFixing((f) => !f)}>

@@ -81,6 +81,20 @@ describe("admin AI pipeline", () => {
     expect(res.word).toMatchObject({ status: "processing", jobs: [{ type: "generate_audio", status: "queued" }] });
   });
 
+  it("picture and recording jobs wait for English; retry then only repeats the translation", async () => {
+    const ch = await makeChapter(db, { number: 1, words: [{ text: null, textPl: "kot", approved: false }] });
+    const id = ch.words[0]!.id;
+    for (const path of ["search-images", "generate-image", "generate-audio"]) {
+      expect(await t.json("POST", `/words/${id}/${path}`)).toEqual({ status: 409, body: { error: "no_english" } });
+    }
+    await db.insert(jobs).values([
+      { type: "translate", wordId: id, status: "failed", error: "OpenAI 500: down" },
+      { type: "generate_audio", wordId: id, status: "failed", error: "old" },
+    ]);
+    await word("POST", `/words/${id}/retry`);
+    expect(await queuedTypes()).toEqual(["translate"]);
+  });
+
   it("retry without failures is 409", async () => {
     const ch = await makeChapter(db, { number: 1, words: [{ text: "cat" }] });
     expect(await t.json("POST", `/words/${ch.words[0]!.id}/retry`)).toEqual({

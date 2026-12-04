@@ -1,5 +1,5 @@
 import type { AdminWord } from "@ek/shared";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ChapterPage } from "../src/admin/ChapterPage.js";
@@ -136,5 +136,31 @@ describe("compact word list", () => {
     expect(api.chapter).toHaveBeenCalledTimes(2);
     expect(((await screen.findByText("Zatwierdzone (1)")).closest("details") as HTMLDetailsElement).open).toBe(true);
     expect(details(await row("dog"))).not.toBeNull();
+  });
+
+  test("an open word that becomes ready keeps its place, details and unsaved typing", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const busy = word({
+      id: 1,
+      text: "cat",
+      textPl: "kot",
+      status: "processing",
+      jobs: [{ type: "find_images", status: "running", error: null }],
+    });
+    const chapter = vi
+      .fn()
+      .mockResolvedValueOnce(detail([busy]))
+      .mockResolvedValue(detail([complete({ id: 1, text: "cat", textPl: "kot" })]));
+    setup([], { chapter });
+    const cat = await row("cat");
+    await userEvent.click(toggle(cat));
+    await userEvent.type(within(cat).getByLabelText("Polski"), "ek");
+    await act(() => vi.advanceTimersByTimeAsync(3000)); // the poll brings the finished word
+    expect(chapter).toHaveBeenCalledTimes(2);
+    const again = (await screen.findByText("cat", { selector: "strong" })).closest("li") as HTMLElement;
+    expect(within(again).getByText("do zatwierdzenia")).toBeInTheDocument();
+    expect(within(again).getByLabelText("Polski")).toHaveValue("kotek");
+    expect(again.closest("details")?.querySelector("summary")).toHaveTextContent("W toku i błędy");
+    vi.useRealTimers();
   });
 });
