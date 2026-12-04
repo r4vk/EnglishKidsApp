@@ -1,4 +1,5 @@
 // Pure rules for the admin panel; the routes and the tests share them.
+import type { AdminWord, JobType } from "@ek/shared";
 
 export type DerivedStatus = "pending" | "needs_review" | "approved";
 
@@ -9,6 +10,25 @@ export type DerivedStatus = "pending" | "needs_review" | "approved";
 export function wordStatus(w: { hasImage: boolean; hasAudio: boolean; approved: boolean }): DerivedStatus {
   if (!w.hasImage || !w.hasAudio) return "pending";
   return w.approved ? "approved" : "needs_review";
+}
+
+/**
+ * The status with the AI pipeline in mind. An approved word stays approved while a job runs (jobs never
+ * change its files); otherwise an active job means processing, and a failed job counts only while the
+ * word still lacks what that job was meant to make.
+ */
+export function pipelineStatus(w: {
+  hasImage: boolean;
+  hasAudio: boolean;
+  approved: boolean;
+  active: boolean;
+  failed: readonly JobType[];
+}): AdminWord["status"] {
+  if (w.approved && w.hasImage && w.hasAudio) return "approved";
+  if (w.active) return "processing";
+  const imageFailed = w.failed.some((t) => t === "find_images" || t === "generate_image");
+  if ((imageFailed && !w.hasImage) || (w.failed.includes("generate_audio") && !w.hasAudio)) return "failed";
+  return wordStatus(w);
 }
 
 type WordLike = { status: string; imageAssetId: number | null; audioAssetId: number | null };
