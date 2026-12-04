@@ -151,6 +151,31 @@ Strona rozdziału, od góry:
 - Klucz pochodzi z pliku podanego w `OPENAI_API_KEY_FILE`. Skrypt uruchamia się w kontenerze workera na VM,
   bo tylko tam jest klucz. Pliki wracają przez `docker compose cp` i `scp`.
 
+## Ekran startowy
+
+Dziś ekran jest pusty: makieta przewidywała naklejki z okładkami rozdziałów po bokach przycisku, ale na
+produkcji nie ma jeszcze opublikowanych rozdziałów, więc zostaje sam ▶.
+
+```
+   [kot]          [jabłko]
+        [pies]  ( ▶ )  [ryba]
+   [ptak]   English   [banan]
+
+     English dla pierwszaków · r4vk.org
+```
+
+- Wokół przycisku jest do 6 naklejek w stylu z makiety (biała ramka, lekkie przechylenie).
+- Pierwszeństwo mają okładki opublikowanych rozdziałów. Resztę uzupełniają wbudowane ilustracje OpenMoji
+  (kot, pies, jabłko, ryba, ptak, banan), te same co w przykładowych danych.
+- Naklejki są ozdobą: nie da się ich kliknąć, a czytnik ekranu je pomija.
+- Ruch jest jeden i delikatny: naklejki raz „wskakują” przy wejściu. Przy `prefers-reduced-motion` go nie ma.
+- Na wąskim ekranie (telefon pionowo) zostają 2 naklejki, tak jak w makiecie.
+- OpenMoji ma licencję CC BY-SA 4.0. Ekran „Autorzy ilustracji” dostaje stały wpis o OpenMoji, niezależny od
+  treści.
+- Na dole ekranu jest jedna blada linijka „English dla pierwszaków · r4vk.org”. Link prowadzi do
+  `https://r4vk.org`, otwiera się w nowej karcie i ma mały cel dotyku, żeby dziecko nie trafiło przypadkiem.
+  Linijka jest tylko na ekranie startowym.
+
 ## Wdrożenie
 
 - Wersja v0.2.0 i obraz jak w M5. Migracja uruchamia się przy starcie aplikacji.
