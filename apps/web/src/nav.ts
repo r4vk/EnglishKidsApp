@@ -5,9 +5,9 @@ import type { ExerciseKind } from "./engine/kinds.js";
 export type Screen =
   | { name: "start" }
   | { name: "chapters" }
-  | { name: "exercises"; chapterId: number }
-  | { name: "module"; chapterId: number; kind: ExerciseKind }
-  | { name: "done"; chapterId: number; kind: ExerciseKind }
+  | { name: "exercises"; chapterIds: number[] }
+  | { name: "module"; chapterIds: number[]; kinds: ExerciseKind[] }
+  | { name: "done"; chapterIds: number[]; kinds: ExerciseKind[] }
   | { name: "credits" };
 
 export type NavAction = { type: "open"; to: Screen } | { type: "back" };
@@ -17,7 +17,7 @@ export function navReducer(screen: Screen, action: NavAction): Screen {
   switch (screen.name) {
     case "module":
     case "done":
-      return { name: "exercises", chapterId: screen.chapterId };
+      return { name: "exercises", chapterIds: screen.chapterIds };
     case "exercises":
       return { name: "chapters" };
     default:

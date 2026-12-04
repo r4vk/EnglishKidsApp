@@ -3,13 +3,14 @@ import { navReducer, type Screen } from "../src/nav.js";
 
 const back = (s: Screen) => navReducer(s, { type: "back" });
 
-test("back from module returns to the chapter's exercises", () => {
-  expect(back({ name: "module", chapterId: 3, kind: "snd-img" })).toEqual({ name: "exercises", chapterId: 3 });
-  expect(back({ name: "done", chapterId: 3, kind: "snd-img" })).toEqual({ name: "exercises", chapterId: 3 });
+test("back from a session returns to the exercises of the same chapters", () => {
+  const exercises = { name: "exercises", chapterIds: [3, 1] };
+  expect(back({ name: "module", chapterIds: [3, 1], kinds: ["snd-img"] })).toEqual(exercises);
+  expect(back({ name: "done", chapterIds: [3, 1], kinds: ["snd-img", "yes-no"] })).toEqual(exercises);
 });
 
 test("back from exercises returns to chapters", () => {
-  expect(back({ name: "exercises", chapterId: 1 })).toEqual({ name: "chapters" });
+  expect(back({ name: "exercises", chapterIds: [1] })).toEqual({ name: "chapters" });
 });
 
 test("back from chapters and credits returns to start", () => {

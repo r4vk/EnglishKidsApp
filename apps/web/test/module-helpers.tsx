@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import { AudioProvider } from "../src/audio/AudioProvider.js";
 import type { ExerciseKind } from "../src/engine/kinds.js";
+import { sessionWords } from "../src/engine/selection.js";
 import { ModuleRunner } from "../src/exercises/ModuleRunner.js";
 import { createProgressStore } from "../src/progress.js";
 import { fakePlayer } from "./fakes.js";
@@ -22,17 +23,27 @@ export function renderModule(
   rng: () => number = () => 0,
   reserve: PublicWord[] = content.chapters.filter((c) => c.id !== chapterId).flatMap((c) => c.words),
 ) {
+  return renderSession([kind], [chapterId], rng, reserve);
+}
+
+/** A session over one or more chapters of `content`, mixing the given kinds. */
+export function renderSession(
+  kinds: ExerciseKind[],
+  chapterIds: number[],
+  rng: () => number = () => 0,
+  reserve: PublicWord[] = content.chapters.filter((c) => !chapterIds.includes(c.id)).flatMap((c) => c.words),
+) {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const player = fakePlayer();
   const progress = createProgressStore(null);
   const onDone = vi.fn();
   const onBack = vi.fn();
-  const ch = content.chapters.find((c) => c.id === chapterId)!;
   render(
     <AudioProvider player={player}>
       <ModuleRunner
-        chapter={ch}
-        kind={kind}
+        words={sessionWords(content, chapterIds)}
+        chapterIds={chapterIds}
+        kinds={kinds}
         reserve={reserve}
         progress={progress}
         onDone={onDone}

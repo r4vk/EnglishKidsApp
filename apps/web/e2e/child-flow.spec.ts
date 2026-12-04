@@ -1,5 +1,15 @@
 import { expect, test } from "@playwright/test";
-import { answerWrong, connectAll, finishChoice, finishYesNo, openChapter, openExercise, start } from "./helpers.js";
+import {
+  answerWrong,
+  connectAll,
+  finishChoice,
+  finishYesNo,
+  openChapter,
+  openChapters,
+  openExercise,
+  openExercises,
+  start,
+} from "./helpers.js";
 
 test("child completes a choice module with one mistake and earns a star", async ({ page }) => {
   await start(page);
@@ -43,4 +53,22 @@ test("leaving mid-module gives no star", async ({ page }) => {
   await page.locator("[data-option]").first().waitFor();
   await page.getByRole("button", { name: "Wstecz" }).click();
   await expect(page.locator('[data-kind="img-txt"]')).toHaveAttribute("data-done", "false");
+});
+
+test("child mixes two chapters and two kinds; both chapters get the stars", async ({ page }) => {
+  await start(page);
+  await openChapters(page, 1, 2);
+  await openExercises(page, "snd-img", "img-txt");
+  await expect(page.getByTestId("exercise")).toHaveAttribute("data-kind", "snd-img");
+  await finishChoice(page);
+
+  await page.getByRole("button", { name: "Ćwiczenia" }).click();
+  for (const kind of ["snd-img", "img-txt"]) {
+    await expect(page.locator(`[data-kind="${kind}"]`)).toHaveAttribute("data-done", "true");
+  }
+  await page.getByRole("button", { name: "Wstecz" }).click();
+  for (const n of [1, 2]) {
+    await expect(page.getByRole("button", { name: `Rozdział ${n}` })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: `Rozdział ${n}` }).getByLabel("1 z 5 gwiazdek")).toBeVisible();
+  }
 });

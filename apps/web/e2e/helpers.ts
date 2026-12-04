@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import type { ExerciseKind } from "../src/engine/kinds.js";
 
 export async function start(page: Page) {
@@ -6,12 +6,42 @@ export async function start(page: Page) {
   await page.getByRole("button", { name: "Start" }).click();
 }
 
+/** Leaves exactly `wanted` pressed among `stickers` (the app remembers the last choice), one tap each. */
+async function choose(stickers: Locator, wanted: (el: Locator) => Promise<boolean>) {
+  for (const el of await stickers.all()) {
+    const want = await wanted(el);
+    if ((await el.getAttribute("aria-pressed")) !== String(want)) {
+      await el.click();
+      await expect(el).toHaveAttribute("aria-pressed", String(want));
+    }
+  }
+}
+
+/** Chooses these chapters (and no others), then ▶. */
+export async function openChapters(page: Page, ...numbers: number[]) {
+  const names = numbers.map((n) => `Rozdział ${n}`);
+  await choose(page.getByRole("button", { name: /^Rozdział \d+$/ }), async (el) =>
+    names.includes((await el.getAttribute("aria-label")) ?? ""),
+  );
+  await page.getByRole("button", { name: "Dalej" }).click();
+}
+
 export async function openChapter(page: Page, n: number) {
-  await page.getByRole("button", { name: `Rozdział ${n}` }).click();
+  await openChapters(page, n);
+}
+
+/** Chooses these exercise kinds (and no others), then ▶. */
+export async function openExercises(page: Page, ...kinds: ExerciseKind[]) {
+  await choose(page.locator('[data-testid="exercise-card"]'), async (el) =>
+    kinds.includes((await el.getAttribute("data-kind")) as ExerciseKind),
+  );
+  // ▶ sits where the previous ▶ was: a tap there right after the screen changed is taken for a double tap.
+  await page.waitForTimeout(600);
+  await page.getByRole("button", { name: "Zaczynamy" }).click();
 }
 
 export async function openExercise(page: Page, kind: ExerciseKind) {
-  await page.locator(`[data-testid="exercise-card"][data-kind="${kind}"]`).click();
+  await openExercises(page, kind);
 }
 
 const bravo = (page: Page) => page.getByTestId("bravo");

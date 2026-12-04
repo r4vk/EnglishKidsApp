@@ -1,0 +1,35 @@
+# Wybór kilku rozdziałów i typów ćwiczeń (część dziecięca)
+
+Data: 2026-12-04. Część wydania v0.2.0 (razem z M6). Zgoda właściciela: punkty 1–4 poniżej
+zaproponowane w rozmowie, odpowiedź „Najpierw nowa funkcja”.
+
+## Po co
+
+Dziecko (albo rodzic obok) chce ćwiczyć słówka z kilku rozdziałów naraz i mieszać rodzaje ćwiczeń, zamiast
+przechodzić jeden rozdział i jeden typ na raz. Sesja jest generowana ze słówek zaznaczonych rozdziałów.
+
+## Zachowanie
+
+1. **Rozdziały:** dotknięcie naklejki zaznacza ją albo odznacza (ptaszek, naklejka lekko uniesiona). Najwyżej
+   3 rozdziały. Próba zaznaczenia czwartego: naklejka się potrząsa, nic się nie zmienia, bez tekstu do czytania.
+   Gdy coś jest zaznaczone, pojawia się duży przycisk ▶ („Dalej”), który otwiera wybór ćwiczeń.
+2. **Typy ćwiczeń:** to samo, bez limitu (1–9). ▶ („Zaczynamy”) uruchamia sesję.
+3. **Sesja:** każde słówko wszystkich zaznaczonych rozdziałów trzeba raz rozwiązać bez błędu (dotychczasowa
+   zasada 100%, spec 6.2); słówko z błędem wraca na koniec kolejki. Te same słówka (ten sam tekst) z dwóch
+   rozdziałów liczą się raz. Typy zmieniają się blokami po ok. 4 słówka (jedna runda łączenia albo 4 pytania),
+   po kolei według menu; przed każdym nowym typem gra jego polecenie. Jeden typ = dotychczasowe zachowanie.
+4. **Gwiazdki:** ukończona sesja oznacza jako zrobione każdą parę (rozdział, typ), która w niej była. Na
+   ekranie ćwiczeń gwiazdka przy typie świeci, gdy ten typ jest zrobiony we wszystkich zaznaczonych rozdziałach.
+5. **Pamięć wyboru:** ostatnio zaznaczone rozdziały i typy zapisują się na urządzeniu (`localStorage`,
+   `ek.selection.v1`) i są zaznaczone przy następnym wejściu (rozdziały, których już nie ma, wypadają).
+6. **Polecenia głosowe:** „Wybierz jeden rozdział albo kilka. Potem dotknij strzałki.” oraz „Wybierz
+   ćwiczenia. Potem dotknij strzałki.”, nagrane jak pozostałe (OpenAI, coral).
+
+## Poza zakresem
+
+Panel admina bez zmian. Brak limitu długości sesji poza liczbą słówek (3 rozdziały ≈ 30 słówek).
+
+## Decyzje wykonawcy
+
+- Dystraktory: najpierw słówka z zaznaczonych rozdziałów, potem rezerwa z pozostałych (jak dotąd).
+- „Jeszcze raz” po nagrodzie powtarza ten sam wybór; „Ćwiczenia” wraca do wyboru typów tych rozdziałów.

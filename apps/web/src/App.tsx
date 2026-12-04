@@ -3,6 +3,7 @@ import { AudioProvider, usePlayer } from "./audio/AudioProvider.js";
 import type { Player } from "./audio/player.js";
 import { useContent } from "./content.js";
 import { pickReserve } from "./engine/questions.js";
+import { browserSelectionStore, type SelectionStore, sessionWords } from "./engine/selection.js";
 import { ModuleRunner } from "./exercises/ModuleRunner.js";
 import { type Screen, useNav } from "./nav.js";
 import { browserProgressStore, type ProgressStore } from "./progress.js";
@@ -53,32 +54,43 @@ function TapGuard({ screenKey, children }: { screenKey: unknown; children: React
   );
 }
 
-/** Tests inject a fake player and an in-memory progress store. */
-export function App({ player, progress }: { player?: Player; progress?: ProgressStore }) {
+/** Tests inject a fake player and in-memory progress and selection stores. */
+export function App({
+  player,
+  progress,
+  selection,
+}: {
+  player?: Player;
+  progress?: ProgressStore;
+  selection?: SelectionStore;
+}) {
   const [store] = useState(() => progress ?? browserProgressStore());
+  const [choice] = useState(() => selection ?? browserSelectionStore());
   return (
     <AudioProvider player={player}>
-      <Child store={store} />
+      <Child store={store} choice={choice} />
     </AudioProvider>
   );
 }
 
-function Child({ store }: { store: ProgressStore }) {
+function Child({ store, choice }: { store: ProgressStore; choice: SelectionStore }) {
   const [screen, open, back] = useNav();
   return (
     <TapGuard screenKey={screen}>
-      <ChildScreen store={store} screen={screen} open={open} back={back} />
+      <ChildScreen store={store} choice={choice} screen={screen} open={open} back={back} />
     </TapGuard>
   );
 }
 
 function ChildScreen({
   store,
+  choice,
   screen,
   open,
   back,
 }: {
   store: ProgressStore;
+  choice: SelectionStore;
   screen: Screen;
   open: (to: Screen) => void;
   back: () => void;
@@ -87,17 +99,28 @@ function ChildScreen({
   const player = usePlayer();
   const progress = useSyncExternalStore(store.subscribe, store.get);
   const ready = content.status === "ready" ? content.bundle : null;
-  const openChapterId = "chapterId" in screen ? screen.chapterId : null;
-  // Stays the same while the child moves between the menu, a module and the reward of one chapter.
+  const openIds = "chapterIds" in screen ? screen.chapterIds.join(",") : "";
+  // Stays the same while the child moves between the menu, a session and the reward of the same chapters.
   const reserve = useMemo(
-    () => (ready && openChapterId !== null ? pickReserve(ready, openChapterId, Math.random) : []),
-    [ready, openChapterId],
+    () => (ready && openIds ? pickReserve(ready, openIds.split(",").map(Number), Math.random) : []),
+    [ready, openIds],
   );
 
   if (content.status === "loading") return <div className="screen" />;
   if (content.status === "error") return <ErrorScreen retry={content.retry} />;
   const { bundle } = content;
-  const chapterOf = (id: number) => bundle.chapters.find((c) => c.id === id);
+  const chaptersOf = (ids: readonly number[]) => bundle.chapters.filter((c) => ids.includes(c.id));
+  const chaptersScreen = (
+    <ChaptersScreen
+      bundle={bundle}
+      progress={progress}
+      initial={choice.get().chapters}
+      onNext={(chapterIds) => {
+        choice.set({ ...choice.get(), chapters: chapterIds });
+        open({ name: "exercises", chapterIds });
+      }}
+    />
+  );
 
   switch (screen.name) {
     case "start":
@@ -114,52 +137,44 @@ function ChildScreen({
     case "credits":
       return <CreditsScreen onBack={back} />;
     case "chapters":
-      return (
-        <ChaptersScreen
-          bundle={bundle}
-          progress={progress}
-          onOpen={(chapterId) => open({ name: "exercises", chapterId })}
-        />
-      );
+      return chaptersScreen;
     case "exercises": {
-      const chapter = chapterOf(screen.chapterId);
-      if (!chapter)
-        return (
-          <ChaptersScreen
-            bundle={bundle}
-            progress={progress}
-            onOpen={(id) => open({ name: "exercises", chapterId: id })}
-          />
-        );
+      const chapters = chaptersOf(screen.chapterIds);
+      if (chapters.length === 0) return chaptersScreen;
       return (
         <ExercisesScreen
-          chapter={chapter}
+          chapters={chapters}
           reserve={reserve}
           progress={progress}
+          initial={choice.get().kinds}
           onBack={back}
-          onPick={(kind) => open({ name: "module", chapterId: chapter.id, kind })}
+          onStart={(kinds) => {
+            choice.set({ ...choice.get(), kinds });
+            open({ name: "module", chapterIds: screen.chapterIds, kinds });
+          }}
         />
       );
     }
     case "module": {
-      const chapter = chapterOf(screen.chapterId);
-      if (!chapter) return null;
-      const { kind } = screen;
+      const words = sessionWords(bundle, screen.chapterIds);
+      if (words.length === 0) return null;
+      const { chapterIds, kinds } = screen;
       return (
         <ModuleRunner
-          chapter={chapter}
-          kind={kind}
+          words={words}
+          chapterIds={chapterIds}
+          kinds={kinds}
           reserve={reserve}
           progress={store}
           onBack={back}
-          onDone={() => open({ name: "done", chapterId: chapter.id, kind })}
+          onDone={() => open({ name: "done", chapterIds, kinds })}
         />
       );
     }
     case "done":
       return (
         <DoneScreen
-          onAgain={() => open({ name: "module", chapterId: screen.chapterId, kind: screen.kind })}
+          onAgain={() => open({ name: "module", chapterIds: screen.chapterIds, kinds: screen.kinds })}
           onHome={back}
         />
       );

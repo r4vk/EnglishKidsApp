@@ -129,3 +129,19 @@ test("reserve is capped and skips words that look like the chapter's", () => {
   expect(r).toHaveLength(2);
   expect(r.map((w) => w.id).some((id) => id === 3 || id === 4)).toBe(false);
 });
+
+test("a pool over several chapters takes their words together; the rest are others", () => {
+  const b = bundle(chapter(1, [word(1, "cat")]), chapter(2, [word(2, "dog")]), chapter(3, [word(3, "red")]));
+  const pool = poolFor(b, [1, 3]);
+  expect(pool.chapter.map((w) => w.id)).toEqual([1, 3]);
+  expect(pool.others.map((w) => w.id)).toEqual([2]);
+});
+
+test("reserve for several chapters skips all their words", () => {
+  const b = bundle(
+    chapter(1, [word(1, "cat")]),
+    chapter(2, [word(2, "dog")]),
+    chapter(3, [word(3, "red"), word(4, "Cat")]),
+  );
+  expect(pickReserve(b, [1, 2], () => 0, 6).map((w) => w.id)).toEqual([3]);
+});

@@ -5,10 +5,15 @@ import { type Rng, shuffle } from "./random.js";
 /** Words of the current chapter, and of every other chapter as a reserve of distractors. */
 export type WordPool = { chapter: readonly PublicWord[]; others: readonly PublicWord[] };
 
-export function poolFor(bundle: ContentBundle, chapterId: number): WordPool {
+/** One chapter, or the chapters of a mixed session. */
+type Chapters = number | readonly number[];
+const idsOf = (c: Chapters): readonly number[] => (typeof c === "number" ? [c] : c);
+
+export function poolFor(bundle: ContentBundle, chapters: Chapters): WordPool {
+  const ids = idsOf(chapters);
   return {
-    chapter: bundle.chapters.find((c) => c.id === chapterId)?.words ?? [],
-    others: bundle.chapters.filter((c) => c.id !== chapterId).flatMap((c) => c.words),
+    chapter: bundle.chapters.filter((c) => ids.includes(c.id)).flatMap((c) => c.words),
+    others: bundle.chapters.filter((c) => !ids.includes(c.id)).flatMap((c) => c.words),
   };
 }
 
@@ -18,12 +23,12 @@ const norm = (text: string) => text.trim().toLowerCase();
  * A fixed handful of words from other chapters, chosen when a chapter is opened. Distractors that a small chapter
  * lacks come only from here, so they can be fetched ahead with the chapter (spec 6.5: no requests mid-exercise).
  */
-export function pickReserve(bundle: ContentBundle, chapterId: number, rng: Rng, size = 6): PublicWord[] {
-  const own = bundle.chapters.find((c) => c.id === chapterId)?.words ?? [];
+export function pickReserve(bundle: ContentBundle, chapters: Chapters, rng: Rng, size = 6): PublicWord[] {
+  const own = poolFor(bundle, chapters).chapter;
   const texts = new Set(own.map((w) => norm(w.text)));
   const images = new Set(own.map((w) => w.imageUrl));
   const picked: PublicWord[] = [];
-  for (const w of shuffle(poolFor(bundle, chapterId).others, rng)) {
+  for (const w of shuffle(poolFor(bundle, chapters).others, rng)) {
     if (picked.length >= size) break;
     if (texts.has(norm(w.text)) || images.has(w.imageUrl)) continue;
     texts.add(norm(w.text));
