@@ -7,3 +7,65 @@ export const AdminMe = z.object({
   env: z.enum(["dev", "prod"]),
 });
 export type AdminMe = z.infer<typeof AdminMe>;
+
+const trimmed = (min: number, max: number) => z.string().trim().min(min).max(max);
+
+export const ChapterStatus = z.enum(["draft", "published", "hidden"]);
+export const WordStatus = z.enum(["pending", "processing", "needs_review", "approved", "failed"]);
+
+export const ChapterCreate = z.object({
+  number: z.number().int().min(1).max(999),
+  title: trimmed(1, 60),
+});
+export type ChapterCreate = z.infer<typeof ChapterCreate>;
+
+export const ChapterUpdate = ChapterCreate.partial().extend({ coverWordId: z.number().int().nullable().optional() });
+export type ChapterUpdate = z.infer<typeof ChapterUpdate>;
+
+export const ChapterStatusChange = z.object({ status: z.enum(["published", "hidden"]) });
+export type ChapterStatusChange = z.infer<typeof ChapterStatusChange>;
+
+export const AdminCandidate = z.object({
+  id: z.number().int(),
+  imageUrl: z.string(),
+  score: z.number(),
+  reason: z.string().nullable(),
+});
+export type AdminCandidate = z.infer<typeof AdminCandidate>;
+
+export const AdminWord = z.object({
+  id: z.number().int(),
+  chapterId: z.number().int(),
+  text: z.string(),
+  aiHint: z.string().nullable(),
+  status: WordStatus,
+  sortOrder: z.number().int(),
+  imageUrl: z.string().nullable(),
+  audioUrl: z.string().nullable(),
+  image: z
+    .object({ license: z.string().nullable(), author: z.string().nullable(), sourceUrl: z.string().nullable() })
+    .nullable(),
+  candidates: z.array(AdminCandidate),
+});
+export type AdminWord = z.infer<typeof AdminWord>;
+
+export const AdminChapterSummary = z.object({
+  id: z.number().int(),
+  number: z.number().int(),
+  title: z.string(),
+  status: ChapterStatus,
+  wordCount: z.number().int(),
+  /** Words children can see: approved, with a picture and a recording. */
+  visibleCount: z.number().int(),
+  coverImageUrl: z.string().nullable(),
+});
+export type AdminChapterSummary = z.infer<typeof AdminChapterSummary>;
+
+export const AdminChapterDetail = AdminChapterSummary.extend({
+  coverWordId: z.number().int().nullable(),
+  words: z.array(AdminWord),
+});
+export type AdminChapterDetail = z.infer<typeof AdminChapterDetail>;
+
+export const AdminError = z.object({ error: z.string() });
+export type AdminError = z.infer<typeof AdminError>;
