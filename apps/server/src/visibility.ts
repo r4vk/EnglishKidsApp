@@ -1,4 +1,4 @@
-import type { ChapterWordsResponse, Credit, PublicChapter, PublicWord } from "@ek/shared";
+import type { BundleChapter, Credit, PublicWord } from "@ek/shared";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "./db/client.js";
@@ -7,7 +7,6 @@ import { assets, chapters, words } from "./db/schema.js";
 export const mediaUrl = (fileName: string) => `/media/${fileName}`;
 
 const MIN_VISIBLE_WORDS = 2;
-const MAX_EXTRAS = 6;
 
 const image = alias(assets, "image");
 const audio = alias(assets, "audio");
@@ -67,37 +66,22 @@ async function visibleChapters(db: Db): Promise<Map<number, VisibleRow[]>> {
   return grouped;
 }
 
-export async function listVisibleChapters(db: Db): Promise<PublicChapter[]> {
-  return [...(await visibleChapters(db)).values()].map((list) => {
-    const first = list[0] as VisibleRow;
-    const cover = list.find((r) => r.wordId === first.coverWordId) ?? first;
-    return {
-      id: first.chapterId,
-      number: first.chapterNumber,
-      title: first.chapterTitle,
-      coverImageUrl: mediaUrl(cover.imageFile),
-      wordCount: list.length,
-    };
-  });
+function toBundleChapter(list: VisibleRow[]): BundleChapter {
+  const first = list[0] as VisibleRow;
+  const cover = list.find((r) => r.wordId === first.coverWordId) ?? first;
+  return {
+    id: first.chapterId,
+    number: first.chapterNumber,
+    title: first.chapterTitle,
+    coverImageUrl: mediaUrl(cover.imageFile),
+    words: list.map(toPublicWord),
+  };
 }
 
-export async function getVisibleChapterWords(db: Db, chapterId: number): Promise<ChapterWordsResponse | null> {
-  const grouped = await visibleChapters(db);
-  const own = grouped.get(chapterId);
-  if (!own) return null;
-  const extras = [...grouped.entries()]
-    .filter(([id]) => id !== chapterId)
-    .flatMap(([, list]) => list)
-    .sort((a, b) => a.wordId - b.wordId)
-    .slice(0, MAX_EXTRAS)
-    .map(toPublicWord);
-  return { words: own.map(toPublicWord), extras };
-}
-
-export async function listCredits(db: Db): Promise<Credit[]> {
+function toCredits(groups: Iterable<VisibleRow[]>): Credit[] {
   const seen = new Set<number>();
   const credits: Credit[] = [];
-  for (const list of (await visibleChapters(db)).values()) {
+  for (const list of groups) {
     for (const r of list) {
       if (r.license === null || seen.has(r.imageAssetId)) continue;
       seen.add(r.imageAssetId);
@@ -111,4 +95,10 @@ export async function listCredits(db: Db): Promise<Credit[]> {
     }
   }
   return credits;
+}
+
+/** Everything children can see, from a single query: chapters with their words, and image credits. */
+export async function loadContent(db: Db): Promise<{ chapters: BundleChapter[]; credits: Credit[] }> {
+  const groups = [...(await visibleChapters(db)).values()];
+  return { chapters: groups.map(toBundleChapter), credits: toCredits(groups) };
 }

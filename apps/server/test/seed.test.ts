@@ -1,7 +1,7 @@
 import { mkdtemp, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Credit, PublicChapter } from "@ek/shared";
+import { ContentBundle, Credit } from "@ek/shared";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
@@ -25,9 +25,9 @@ describe("seed", () => {
 
   it("seeds two visible chapters", async () => {
     expect(await seed(db, tmpMedia)).toEqual({ chapters: 2, words: 7 });
-    const list = PublicChapter.array().parse(await (await app.request("/api/chapters")).json());
+    const list = ContentBundle.parse(await (await app.request("/api/content")).json()).chapters;
     expect(list.map((c) => c.title)).toEqual(["Animals", "Fruit"]);
-    expect(list.map((c) => c.wordCount)).toEqual([4, 3]);
+    expect(list.map((c) => c.words.length)).toEqual([4, 3]);
   });
 
   it("is idempotent", async () => {
@@ -53,7 +53,7 @@ describe("seed", () => {
 
   it("serves seeded media", async () => {
     await seed(db, tmpMedia);
-    const [ch] = PublicChapter.array().parse(await (await app.request("/api/chapters")).json());
+    const [ch] = ContentBundle.parse(await (await app.request("/api/content")).json()).chapters;
     const res = await app.request(ch!.coverImageUrl!);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/svg+xml");

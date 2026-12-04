@@ -155,7 +155,24 @@ bierze brakujące dystraktory z innych rozdziałów). [propozycja]
 - Przeciąganie przez Pointer Events, `touch-action: none` na planszy (strona nie przewija się w trakcie).
 - Linie rysowane w SVG nad planszą; trafienie liczone po zwolnieniu palca/przycisku nad celem.
 
-### 6.5 Postęp [decyzja]
+### 6.5 Wydajność, cache i praca bez sieci [decyzja — właściciel: „kilkanaście dzieci jednocześnie,
+zasoby w pamięci urządzenia, nie obciążać bazy ani usługi, ma działać szybko”]
+
+Zasada: **serwer i baza pracują tylko przy pierwszym wejściu i po zmianie treści**; ćwiczenia działają
+w całości z pamięci urządzenia.
+
+| Warstwa | Mechanizm |
+|---|---|
+| Baza | treść czytana jednym zapytaniem do **migawki w pamięci serwera**; odświeżana najwyżej co 30 s i natychmiast po zmianie treści przez admina (M3 unieważnia migawkę). Liczba dzieci nie zmienia liczby zapytań do bazy |
+| API treści | jedna paczka `GET /api/content` (wszystkie widoczne rozdziały ze słówkami, ~kilkadziesiąt KB) z `ETag` = hash treści i `Cache-Control: no-cache` → przeglądarka zawsze pyta „czy coś się zmieniło?”, a serwer odpowiada `304` bez ciała i bez dotykania bazy. Nowe słówko widzi więc następne dziecko, które otworzy aplikację |
+| Media | nazwy = hash treści, `Cache-Control: immutable` na rok, `Range`/206 dla audio na iOS; trzymane przez Cloudflare na brzegu (SVG/WebP/MP3 są cache'owane domyślnie — sprawdzić regułą przy wdrożeniu) |
+| Przeglądarka (M2) | **service worker**: zapisuje szkielet aplikacji (pliki Vite z hashami), paczkę treści (network-first z ETag, przy braku sieci ostatnia wersja z pamięci) i media (cache-first) w Cache Storage. Po wyborze rozdziału **wstępnie pobiera wszystkie jego obrazki i nagrania**, a nagrania dekoduje do pamięci (Web Audio), więc w trakcie ćwiczeń nie ma żadnych zapytań i dźwięk startuje natychmiast. Dystraktory z innych rozdziałów bierze z tej samej paczki |
+| Skutek uboczny | po pierwszej wizycie aplikacja działa także offline (z ostatnią znaną treścią). Safari może wyczyścić pamięć po ~7 dniach nieużywania — wtedy aplikacja po prostu pobiera wszystko od nowa |
+
+Rachunek dla 15 dzieci na tym samym rozdziale: do serwera trafia ~15 zapytań o paczkę (w większości 304),
+media idą z Cloudflare, baza dostaje najwyżej 1 zapytanie na 30 s.
+
+### 6.6 Postęp [decyzja]
 
 Tylko w przeglądarce urządzenia (`localStorage`): ukończone pary (rozdział, rodzaj ćwiczenia) → gwiazdki.
 Żadnych danych o dziecku na serwerze, żadnych ciasteczek, żadnej analityki.
@@ -256,8 +273,8 @@ VM OCI (arm64)
 | Obraz | `ghcr.io/r4vk/englishkidsapp`, multi-arch, tagi wg konwencji huba |
 | Backup | nocny `pg_dump englishkids_prod` **oraz** kopia katalogu media → NAS (rozszerzenie istniejącego skryptu backupu) |
 
-**API publiczne** (bez logowania, cache'owalne): lista opublikowanych rozdziałów z okładkami;
-zatwierdzone słówka rozdziału z URL-ami mediów; lista autorów ilustracji.
+**API publiczne** (bez logowania, cache'owalne, z migawki w pamięci — patrz 6.5):
+`GET /api/content` — cała widoczna treść jedną paczką z `ETag`; `GET /api/credits` — autorzy ilustracji.
 **API admina:** CRUD rozdziałów i słówek, kandydaci, wybór/upload, ponowienia zadań, publikacja.
 
 ### Środowiska [decyzja]

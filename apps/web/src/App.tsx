@@ -1,16 +1,16 @@
-import { PublicChapter } from "@ek/shared";
+import { type BundleChapter, ContentBundle } from "@ek/shared";
 import { useEffect, useState } from "react";
 
 // Placeholder for M1: proves the API, media and static serving work end to end.
 // The real child UI (start screen, exercises) replaces this in M2.
 export function App() {
-  const [chapters, setChapters] = useState<PublicChapter[] | null>(null);
+  const [chapters, setChapters] = useState<BundleChapter[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    fetch("/api/chapters")
+    fetch("/api/content")
       .then((r) => r.json())
-      .then((json) => setChapters(PublicChapter.array().parse(json)))
+      .then((json) => setChapters(ContentBundle.parse(json).chapters))
       .catch(() => setFailed(true));
   }, []);
 

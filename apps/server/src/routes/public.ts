@@ -1,24 +1,21 @@
 import { Hono } from "hono";
-import type { Db } from "../db/client.js";
-import { getVisibleChapterWords, listCredits, listVisibleChapters } from "../visibility.js";
+import type { ContentCache } from "../content-cache.js";
 
-const PUBLIC_CACHE = "public, max-age=60";
-
-export function publicRoutes(db: Db): Hono {
+/** Public, unauthenticated API. Served from the in-memory snapshot, never straight from the database. */
+export function publicRoutes(content: ContentCache): Hono {
   return new Hono()
-    .get("/api/chapters", async (c) => {
-      c.header("Cache-Control", PUBLIC_CACHE);
-      return c.json(await listVisibleChapters(db));
-    })
-    .get("/api/chapters/:id/words", async (c) => {
-      const id = Number(c.req.param("id"));
-      const body = Number.isSafeInteger(id) && id > 0 ? await getVisibleChapterWords(db, id) : null;
-      if (!body) return c.json({ error: "not_found" }, 404);
-      c.header("Cache-Control", PUBLIC_CACHE);
-      return c.json(body);
+    .get("/api/content", async (c) => {
+      const snapshot = await content.get();
+      c.header("ETag", snapshot.etag);
+      // Always revalidate: a new word must reach the next child who opens the app.
+      c.header("Cache-Control", "no-cache");
+      const ifNoneMatch = c.req.header("if-none-match");
+      if (ifNoneMatch?.split(",").some((tag) => tag.trim() === snapshot.etag)) return c.body(null, 304);
+      return c.json(snapshot.bundle);
     })
     .get("/api/credits", async (c) => {
-      c.header("Cache-Control", PUBLIC_CACHE);
-      return c.json(await listCredits(db));
+      const snapshot = await content.get();
+      c.header("Cache-Control", "public, max-age=300");
+      return c.json(snapshot.credits);
     });
 }
