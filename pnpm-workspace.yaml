@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Pakiety, którym wolno uruchamiać skrypty instalacyjne (pnpm domyślnie blokuje).
+allowBuilds:
+  esbuild: true

@@ -1,0 +1,107 @@
+{
+  "chapters": [
+    {
+      "number": 1,
+      "title": "Animals",
+      "words": [
+        {
+          "text": "cat",
+          "image": {
+            "file": "cat.svg",
+            "license": "CC BY-SA 4.0",
+            "author": "OpenMoji",
+            "sourceUrl": "https://github.com/hfg-gmuend/openmoji/blob/master/color/svg/1F408.svg",
+            "attribution": "OpenMoji – the open-source emoji and icon project. License: CC BY-SA 4.0"
+          },
+          "audio": {
+            "file": "cat.mp3"
+          }
+        },
+        {
+          "text": "dog",
+          "image": {
+            "file": "dog.svg",
+            "license": "CC BY-SA 4.0",
+            "author": "OpenMoji",
+            "sourceUrl": "https://github.com/hfg-gmuend/openmoji/blob/master/color/svg/1F415.svg",
+            "attribution": "OpenMoji – the open-source emoji and icon project. License: CC BY-SA 4.0"
+          },
+          "audio": {
+            "file": "dog.mp3"
+          }
+        },
+        {
+          "text": "fish",
+          "image": {
+            "file": "fish.svg",
+            "license": "CC BY-SA 4.0",
+            "author": "OpenMoji",
+            "sourceUrl": "https://github.com/hfg-gmuend/openmoji/blob/master/color/svg/1F41F.svg",
+            "attribution": "OpenMoji – the open-source emoji and icon project. License: CC BY-SA 4.0"
+          },
+          "audio": {
+            "file": "fish.mp3"
+          }
+        },
+        {
+          "text": "bird",
+          "image": {
+            "file": "bird.svg",
+            "license": "CC BY-SA 4.0",
+            "author": "OpenMoji",
+            "sourceUrl": "https://github.com/hfg-gmuend/openmoji/blob/master/color/svg/1F426.svg",
+            "attribution": "OpenMoji – the open-source emoji and icon project. License: CC BY-SA 4.0"
+          },
+          "audio": {
+            "file": "bird.mp3"
+          }
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "title": "Fruit",
+      "words": [
+        {
+          "text": "apple",
+          "image": {
+            "file": "apple.svg",
+            "license": "CC BY-SA 4.0",
+            "author": "OpenMoji",
+            "sourceUrl": "https://github.com/hfg-gmuend/openmoji/blob/master/color/svg/1F34E.svg",
+            "attribution": "OpenMoji – the open-source emoji and icon project. License: CC BY-SA 4.0"
+          },
+          "audio": {
+            "file": "apple.mp3"
+          }
+        },
+        {
+          "text": "banana",
+          "image": {
+            "file": "banana.svg",
+            "license": "CC BY-SA 4.0",
+            "author": "OpenMoji",
+            "sourceUrl": "https://github.com/hfg-gmuend/openmoji/blob/master/color/svg/1F34C.svg",
+            "attribution": "OpenMoji – the open-source emoji and icon project. License: CC BY-SA 4.0"
+          },
+          "audio": {
+            "file": "banana.mp3"
+          }
+        },
+        {
+          "text": "orange",
+          "image": {
+            "file": "orange.svg",
+            "license": "CC BY-SA 4.0",
+            "author": "OpenMoji",
+            "sourceUrl": "https://github.com/hfg-gmuend/openmoji/blob/master/color/svg/1F34A.svg",
+            "attribution": "OpenMoji – the open-source emoji and icon project. License: CC BY-SA 4.0"
+          },
+          "audio": {
+            "file": "orange.mp3"
+          }
+        }
+      ]
+    }
+  ]
+}
