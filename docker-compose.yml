@@ -36,6 +36,23 @@ services:
     volumes:
       - media:/data/media
 
+  # Pipeline AI (spec 8): ten sam obraz, inny proces. Domyślnie atrapa AI — bez sieci i kosztów.
+  worker:
+    image: englishkids:dev
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      EK_APP_ENV: dev
+      EK_DATABASE_URL: postgres://ek:dev@postgres:5432/englishkids
+    volumes:
+      - media:/data/media
+    command: ["node", "apps/server/dist/worker.js"]
+    # HEALTHCHECK obrazu sprawdza /healthz aplikacji; worker nie ma serwera HTTP.
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+
   # Jednorazowo: przykładowe rozdziały (idempotentne — kolejne uruchomienia niczego nie dublują).
   seed:
     image: englishkids:dev

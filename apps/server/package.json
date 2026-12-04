@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "seed": "tsx --conditions=source src/seed/cli.ts",
+    "worker": "tsx --conditions=source src/worker.ts",
     "drizzle-kit": "drizzle-kit"
   },
   "dependencies": {
