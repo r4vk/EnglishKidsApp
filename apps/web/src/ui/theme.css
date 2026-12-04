@@ -1,0 +1,412 @@
+/* "Zeszyt w kratkę" — tokens and building blocks from the accepted mockups (docs/superpowers/mockups/m2-screens.html). */
+:root {
+  --paper: #fdfeff;
+  --grid: #dbe8f5;
+  --margin: #f4a3a8;
+  --ink: #1d3557;
+  --tape: #ffd23fcc;
+  --sun: #ffd23f;
+  --star: #f2b705;
+  --ok: #2ba84a;
+  --oops: #e5677a;
+  /* kind colours: what the exercise starts with */
+  --c-snd: #ffa63d;
+  --c-img: #4fd18b;
+  --c-txt: #ff86bd;
+  --c-warm: #ffd23f;
+  --tap: 64px;
+  --margin-x: clamp(18px, 4vw, 44px);
+  --chip: clamp(36px, 9vw, 52px);
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  color: var(--ink);
+  font-family: "Andika", system-ui, sans-serif;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 22px 22px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+img {
+  display: block;
+  -webkit-user-drag: none;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+button:focus-visible {
+  outline: 4px solid var(--ink);
+  outline-offset: 4px;
+}
+
+/* ---------- screen frame ---------- */
+.screen {
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 14px 18px calc(var(--margin-x) + 12px);
+}
+.screen::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: var(--margin-x);
+  width: 2px;
+  background: var(--margin);
+  pointer-events: none;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tap);
+  gap: 10px;
+}
+.bar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.body {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 0;
+}
+.icon-btn {
+  width: var(--tap);
+  height: var(--tap);
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+}
+.icon-btn svg {
+  width: 36px;
+  height: 36px;
+}
+.dots {
+  display: flex;
+  gap: 6px;
+}
+.dots i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2.5px solid var(--ink);
+  display: block;
+}
+.dots i.on {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+.pencil-bar {
+  width: clamp(90px, 20vw, 180px);
+  height: 12px;
+  border: 2.5px solid var(--ink);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.pencil-bar i {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
+
+/* ---------- stickers ---------- */
+.sticker {
+  position: relative;
+  background: #fff;
+  border: 5px solid #fff;
+  border-radius: 9px;
+  box-shadow:
+    0 1px 0 #cfd8e3,
+    0 4px 9px #1d355726;
+}
+.taped::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 56px;
+  height: 20px;
+  margin-left: -28px;
+  background: var(--tape);
+  transform: rotate(-4deg);
+}
+.tilt-l {
+  transform: rotate(-2.5deg);
+}
+.tilt-r {
+  transform: rotate(2deg);
+}
+.tilt-s {
+  transform: rotate(-1deg);
+}
+.hand {
+  font-family: "Patrick Hand", cursive;
+}
+.word {
+  font-family: "Andika", sans-serif;
+  font-weight: 700;
+  color: var(--ink);
+}
+.p-img {
+  border: 6px solid var(--c-img);
+}
+.p-txt {
+  border: 6px solid var(--c-txt);
+}
+.speaker {
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  background: var(--c-snd);
+  border: 5px solid var(--ink);
+  border-radius: 52% 48% 50% 46%;
+  transform: rotate(-4deg);
+}
+.speaker svg {
+  width: 55%;
+  height: 55%;
+}
+.speaker.heard {
+  box-shadow:
+    0 0 0 5px #fff,
+    0 0 0 9px var(--ink);
+}
+
+/* ---------- start ---------- */
+.start {
+  display: flex;
+  align-items: center;
+  gap: clamp(20px, 5vw, 48px);
+}
+.deco {
+  padding: 8px;
+}
+.deco img {
+  width: clamp(60px, 12vmin, 96px);
+  height: auto;
+}
+.start-btn {
+  width: clamp(150px, 30vmin, 230px);
+  height: clamp(150px, 30vmin, 230px);
+  border-radius: 50%;
+  background: var(--sun);
+  transform: rotate(-3deg);
+}
+.start-title {
+  text-align: center;
+  font-size: clamp(26px, 5vmin, 40px);
+  margin: 0 0 6px;
+}
+.corner-info {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  opacity: 0.55;
+}
+
+/* ---------- chapters ---------- */
+.chapters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(22px, 4vw, 40px);
+  max-width: 980px;
+  padding-top: 14px;
+}
+.chapter {
+  width: clamp(128px, 24vmin, 220px);
+  aspect-ratio: 94 / 132;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.chapter img {
+  width: 66%;
+  height: auto;
+}
+.chapter .num {
+  font-size: clamp(38px, 8vmin, 64px);
+  line-height: 1;
+}
+.stars {
+  color: var(--star);
+  font-size: clamp(14px, 2.4vmin, 20px);
+  letter-spacing: 1px;
+}
+.stars .off {
+  color: #c9d3df;
+}
+
+/* ---------- exercise menu ---------- */
+.menu {
+  width: 100%;
+  max-width: 760px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(18px, 3.4vw, 30px) clamp(12px, 2.4vw, 24px);
+}
+.ex {
+  height: clamp(84px, 15vh, 124px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.ex.t-snd {
+  background: var(--c-snd);
+  border-color: var(--c-snd);
+}
+.ex.t-img {
+  background: var(--c-img);
+  border-color: var(--c-img);
+}
+.ex.t-txt {
+  background: var(--c-txt);
+  border-color: var(--c-txt);
+}
+.ex.t-warm {
+  background: var(--c-warm);
+  border-color: var(--c-warm);
+}
+.ex.taped::before {
+  width: 40px;
+  height: 14px;
+  margin-left: -20px;
+  top: -10px;
+  background: #ffffffb3;
+}
+.chip {
+  width: var(--chip);
+  height: var(--chip);
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--ink);
+  box-shadow: 0 2px 0 #1d355733;
+  color: var(--ink);
+}
+.chip svg {
+  width: 62%;
+  height: 62%;
+}
+.chip.abc {
+  font-weight: 700;
+  font-size: calc(var(--chip) * 0.38);
+}
+.ex .to {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.ex .wave {
+  width: 26px;
+  height: 12px;
+  flex: none;
+}
+.done-badge {
+  position: absolute;
+  right: -11px;
+  top: -13px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--star);
+  font-size: 22px;
+  line-height: 29px;
+  text-align: center;
+  box-shadow: 0 1px 3px #1d355740;
+}
+
+/* ---------- credits (for adults) ---------- */
+.credits {
+  max-width: 760px;
+  margin: 0 auto;
+  font-family: system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  user-select: text;
+  -webkit-user-select: text;
+  background: #fffffff0;
+  padding: 16px 20px;
+  border-radius: 12px;
+}
+.credits li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 0;
+}
+.credits ul {
+  list-style: none;
+  padding: 0;
+}
+.credits img {
+  width: 44px;
+  height: 44px;
+}
+
+/* ---------- motion ---------- */
+@keyframes shake {
+  0%,
+  100% {
+    translate: 0;
+  }
+  20%,
+  60% {
+    translate: -7px;
+  }
+  40%,
+  80% {
+    translate: 7px;
+  }
+}
+@keyframes pop {
+  0% {
+    scale: 0.3;
+    opacity: 0;
+  }
+  70% {
+    scale: 1.12;
+    opacity: 1;
+  }
+  100% {
+    scale: 1;
+  }
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+/* Animations are declared inside @media (prefers-reduced-motion: no-preference) where they are used. */
