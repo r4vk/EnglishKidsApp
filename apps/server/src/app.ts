@@ -11,6 +11,8 @@ export interface AppDeps {
   config: Config;
   db: Db;
   pingDb?: () => Promise<void>;
+  /** How long /healthz waits for the database before answering 503. */
+  healthTimeoutMs?: number;
 }
 
 export function createApp(deps: AppDeps): Hono {
@@ -30,7 +32,7 @@ export function createApp(deps: AppDeps): Hono {
     });
   }
 
-  app.route("/", healthRoutes(config, pingDb));
+  app.route("/", healthRoutes(config, pingDb, deps.healthTimeoutMs ?? 2000));
   app.route("/", publicRoutes(db));
   app.route("/", mediaRoutes(config.mediaDir));
   app.route("/", spaRoutes(config.webDir)); // last: catch-all for client routes

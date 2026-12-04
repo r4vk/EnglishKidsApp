@@ -33,6 +33,20 @@ describe("/healthz", () => {
     expect(Health.parse(await res.json()).db).toBe("error");
   });
 
+  it("reports db error when the ping hangs", async () => {
+    const app = createApp({
+      config: loadConfig({}),
+      db,
+      pingDb: () => new Promise(() => {}),
+      healthTimeoutMs: 50,
+    });
+    const started = Date.now();
+    const res = await app.request("/healthz");
+    expect(res.status).toBe(503);
+    expect(Health.parse(await res.json()).db).toBe("error");
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
   it("returns json 404 for unknown api route", async () => {
     const res = await createApp({ config: loadConfig({}), db }).request("/api/nope");
     expect(res.status).toBe(404);

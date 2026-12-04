@@ -30,6 +30,30 @@ describe("/media", () => {
     expect(await res.text()).toBe("ID3fake");
   });
 
+  it("advertises and serves byte ranges for iOS audio", async () => {
+    const res = await app.request(`/media/${name}`, { headers: { Range: "bytes=0-1" } });
+    expect(res.status).toBe(206);
+    expect(res.headers.get("content-range")).toBe("bytes 0-1/7");
+    expect(res.headers.get("accept-ranges")).toBe("bytes");
+    expect(await res.text()).toBe("ID");
+  });
+
+  it("serves an open-ended range", async () => {
+    const res = await app.request(`/media/${name}`, { headers: { Range: "bytes=3-" } });
+    expect(res.status).toBe(206);
+    expect(await res.text()).toBe("fake");
+  });
+
+  it("rejects an unsatisfiable range", async () => {
+    const res = await app.request(`/media/${name}`, { headers: { Range: "bytes=50-60" } });
+    expect(res.status).toBe(416);
+    expect(res.headers.get("content-range")).toBe("bytes */7");
+  });
+
+  it("includes accept-ranges on full responses", async () => {
+    expect((await app.request(`/media/${name}`)).headers.get("accept-ranges")).toBe("bytes");
+  });
+
   it.each([
     "../package.json",
     "..%2Fpackage.json",
