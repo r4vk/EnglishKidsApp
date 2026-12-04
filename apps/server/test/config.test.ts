@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ConfigError, loadConfig } from "../src/config.js";
+import { ConfigError, loadConfig, workerProblems } from "../src/config.js";
 
 const prodOk = {
   EK_APP_ENV: "prod",
@@ -26,9 +26,7 @@ describe("loadConfig", () => {
   it.each([
     ["dev database password", { EK_DATABASE_URL: "postgres://ek:dev@db:5432/x" }, "EK_DATABASE_URL"],
     ["no admin emails", { EK_ADMIN_EMAILS: "" }, "EK_ADMIN_EMAILS"],
-    ["no access aud", { EK_CF_ACCESS_AUD: undefined }, "EK_CF_ACCESS_AUD"],
     ["mock ai", { EK_AI_PROVIDER: "mock" }, "EK_AI_PROVIDER"],
-    ["openai without key", { EK_OPENAI_API_KEY: undefined }, "EK_OPENAI_API_KEY"],
     ["dev build sha", { EK_BUILD_SHA: "dev" }, "EK_BUILD_SHA"],
   ])("refuses prod with %s", (_name, override, problem) => {
     expect(() => loadConfig({ ...prodOk, ...override })).toThrowError(
@@ -41,7 +39,7 @@ describe("loadConfig", () => {
       loadConfig({ EK_APP_ENV: "prod" });
       expect.unreachable();
     } catch (e) {
-      expect((e as ConfigError).problems.length).toBeGreaterThanOrEqual(5);
+      expect((e as ConfigError).problems.length).toBeGreaterThanOrEqual(4);
     }
   });
 
@@ -113,5 +111,24 @@ describe("secrets from files (Docker secrets)", () => {
         expect(text).not.toContain("sk-");
       }
     }
+  });
+});
+
+it("prod starts without Cloudflare Access settings (the panel stays closed until they are set)", () => {
+  const c = loadConfig({ ...prodOk, EK_CF_ACCESS_AUD: undefined, EK_CF_ACCESS_TEAM_DOMAIN: undefined });
+  expect(c.cfAccessAud).toBeNull();
+});
+
+describe("the OpenAI key belongs to the worker", () => {
+  const { EK_OPENAI_API_KEY: _k, ...noKey } = prodOk;
+
+  it("the app starts in prod without a key (it never calls OpenAI)", () => {
+    expect(loadConfig(noKey).openaiApiKey).toBeNull();
+  });
+
+  it("the worker refuses openai without a key", () => {
+    expect(workerProblems(loadConfig(noKey))).toEqual([expect.stringContaining("EK_OPENAI_API_KEY")]);
+    expect(workerProblems(loadConfig(prodOk))).toEqual([]);
+    expect(workerProblems(loadConfig({}))).toEqual([]); // mock needs no key
   });
 });

@@ -19,7 +19,8 @@ export function accessAuth(config: Config, opts: { jwks?: JWTVerifyGetKey } = {}
   }
   const team = config.cfAccessTeamDomain;
   const audience = config.cfAccessAud;
-  if (!team || !audience) throw new Error("Cloudflare Access is not configured"); // loadConfig refuses this in prod
+  // Not set up yet: the panel stays closed (fail closed); the children's part runs normally.
+  if (!team || !audience) return async (c) => c.json({ error: "admin_not_configured" }, 503);
   const issuer = `https://${team}`;
   const jwks = opts.jwks ?? createRemoteJWKSet(new URL(`${issuer}/cdn-cgi/access/certs`));
   const admins = new Set(config.adminEmails);

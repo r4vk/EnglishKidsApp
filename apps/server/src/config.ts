@@ -86,10 +86,8 @@ function prodProblems(c: Config): string[] {
   }
   if (dbPassword === "" || dbPassword === DEV_PASSWORD) problems.push("EK_DATABASE_URL uses a missing or dev password");
   if (c.adminEmails.length === 0) problems.push("EK_ADMIN_EMAILS must list at least one admin");
-  if (!c.cfAccessTeamDomain) problems.push("EK_CF_ACCESS_TEAM_DOMAIN is required in prod");
-  if (!c.cfAccessAud) problems.push("EK_CF_ACCESS_AUD is required in prod");
+  // Cloudflare Access may be set up after the first start: without it the admin API answers 503 (admin/auth.ts).
   if (c.aiProvider !== "openai") problems.push("EK_AI_PROVIDER must be openai in prod");
-  if (!c.openaiApiKey) problems.push("EK_OPENAI_API_KEY (or EK_OPENAI_API_KEY_FILE) is required in prod");
   if (c.buildSha === "dev") problems.push("EK_BUILD_SHA must be set to the image commit in prod");
   return problems;
 }
@@ -123,6 +121,16 @@ function resolveFileVars(env: RawEnv, read: (path: string) => string): RawEnv {
   }
   if (problems.length > 0) throw new ConfigError(problems);
   return out;
+}
+
+/**
+ * Only the worker talks to OpenAI, so only the worker needs the key. The app runs without it; work added in the
+ * panel waits in the queue until the worker starts with a key.
+ */
+export function workerProblems(c: Config): string[] {
+  if (c.aiProvider === "openai" && !c.openaiApiKey)
+    return ["EK_OPENAI_API_KEY (or EK_OPENAI_API_KEY_FILE) is required for the worker with EK_AI_PROVIDER=openai"];
+  return [];
 }
 
 export function loadConfig(env: RawEnv, readSecret: (path: string) => string = readUtf8): Config {

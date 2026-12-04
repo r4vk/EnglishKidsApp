@@ -1,21 +1,17 @@
 # EnglishKidsApp PROD. Instalacja: INSTALL.md, codzienna obsługa: RUNBOOK.md.
 #
-# Tag obrazu jest PRZYPIĘTY: promocja = podmiana taga w obu serwisach + `docker compose up -d`,
+# Tag obrazu jest PRZYPIĘTY: promocja = podmiana taga w linii x-image + `docker compose up -d`,
 # rollback = poprzedni tag. Nigdy :latest ani :edge.
 #
 # Baza: współdzielony kontener Postgresa w sieci `r4vk-prod-net` (rola i baza: INSTALL.md).
 # Migracje uruchamia proces app przy starcie; worker czeka, aż app będzie zdrowa.
 name: englishkids
 
-x-image: &image ghcr.io/r4vk/englishkidsapp:v0.1.0 # PIN — podmień przy promocji
+x-image: &image ghcr.io/r4vk/englishkidsapp:v0.1.1 # PIN — podmień przy promocji
 
 x-common: &common
   image: *image
   env_file: [.env.prod]
-  environment:
-    # Klucz OpenAI nie jest w .env.prod: Docker montuje go z pliku jako /run/secrets/openai_api_key.
-    EK_OPENAI_API_KEY_FILE: /run/secrets/openai_api_key
-  secrets: [openai_api_key]
   volumes:
     - ./media:/data/media
   networks: [r4vk-prod-net]
@@ -30,9 +26,15 @@ services:
     ports:
       - "127.0.0.1:8003:3000" # tylko loopback — świat wchodzi przez Cloudflare Tunnel
 
+  # Tylko worker rozmawia z OpenAI, więc tylko on dostaje klucz. App startuje bez niego;
+  # worker uruchamiaj (`docker compose up -d`), gdy plik secrets/openai_api_key już istnieje.
   worker:
     <<: *common
     command: ["node", "apps/server/dist/worker.js"]
+    environment:
+      # Klucz OpenAI nie jest w .env.prod: Docker montuje go z pliku jako /run/secrets/openai_api_key.
+      EK_OPENAI_API_KEY_FILE: /run/secrets/openai_api_key
+    secrets: [openai_api_key]
     depends_on:
       app: { condition: service_healthy }
     # HEALTHCHECK obrazu sprawdza /healthz aplikacji; worker nie ma serwera HTTP.

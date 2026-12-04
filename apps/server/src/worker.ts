@@ -3,7 +3,7 @@ import { openaiProvider } from "./ai/openai-provider.js";
 import { seedImageSource } from "./ai/seed-source.js";
 import { webImageSource } from "./ai/web-source.js";
 import { runWorker } from "./ai/worker-loop.js";
-import { ConfigError, loadConfig } from "./config.js";
+import { ConfigError, loadConfig, workerProblems } from "./config.js";
 import { createDb } from "./db/client.js";
 
 // The AI worker (spec 8): same image as the app, its own process. It does not migrate the database;
@@ -13,6 +13,8 @@ async function main(): Promise<void> {
   let config: ReturnType<typeof loadConfig>;
   try {
     config = loadConfig(process.env);
+    const problems = workerProblems(config);
+    if (problems.length > 0) throw new ConfigError(problems);
   } catch (e) {
     if (e instanceof ConfigError) {
       console.error(e.message);
@@ -22,7 +24,7 @@ async function main(): Promise<void> {
   }
 
   const mock = config.aiProvider === "mock";
-  const ai = mock ? mockProvider() : openaiProvider({ apiKey: config.openaiApiKey ?? "", config: config.openai });
+  const ai = mock ? mockProvider() : openaiProvider({ apiKey: config.openaiApiKey as string, config: config.openai });
   const images = mock ? seedImageSource() : webImageSource();
   const { db, close } = createDb(config.databaseUrl, { max: 2 });
 

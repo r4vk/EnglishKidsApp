@@ -53,6 +53,16 @@ describe("admin access", () => {
     expect(await res.json()).toEqual({ email: "dev@localhost", env: "dev" });
   });
 
+  it("prod without Access settings keeps the panel closed and the children's part open", async () => {
+    const closed = app({ ...prodConfig(), cfAccessTeamDomain: null, cfAccessAud: null });
+    for (const jwt of [undefined, await token()]) {
+      const res = await me(closed, jwt);
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ error: "admin_not_configured" });
+    }
+    expect((await closed.request("/api/content")).status).toBe(200);
+  });
+
   it("prod rejects a request without a token", async () => {
     const res = await me(app(prodConfig()));
     expect(res.status).toBe(401);

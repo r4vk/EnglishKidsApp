@@ -56,7 +56,10 @@ read -rs KEY && printf '%s' "$KEY" | sudo tee secrets/openai_api_key >/dev/null 
 sudo chown 1000:1000 secrets/openai_api_key && sudo chmod 600 secrets/openai_api_key
 ```
 
-Kontenery widzą go jako plik `/run/secrets/openai_api_key` (`EK_OPENAI_API_KEY_FILE`). Nie ma go w
+Klucz jest potrzebny tylko workerowi. Bez niego da się uruchomić samą aplikację (`docker compose up -d app`):
+dzieci i panel działają, a zadania AI czekają w kolejce, aż worker wystartuje z kluczem.
+
+Worker widzi go jako plik `/run/secrets/openai_api_key` (`EK_OPENAI_API_KEY_FILE`). Nie ma go w
 `docker inspect` ani w zmiennych środowiskowych. Wymiana klucza: RUNBOOK.md.
 
 ## 5. Tunel i Cloudflare Access
@@ -71,6 +74,9 @@ Kontenery widzą go jako plik `/run/secrets/openai_api_key` (`EK_OPENAI_API_KEY_
    `curl -sI https://HOSTNAME/admin | grep -i location`.
 4. Zero Trust → Settings → Authentication: musi być włączona choć jedna metoda logowania (np. One-time PIN).
 
+Bez `EK_CF_ACCESS_*` aplikacja też wystartuje, ale panel admina jest zamknięty (`/api/admin` → 503
+`admin_not_configured`), a część dziecięca działa. Po uzupełnieniu wartości: `docker compose up -d`.
+
 Aplikacja sama sprawdza podpis tokenu Access (`Cf-Access-Jwt-Assertion`). Bez ważnego tokenu z właściwym AUD
 `/api/admin` odpowiada 401, nawet z pominięciem Cloudflare.
 
@@ -81,7 +87,7 @@ cd /srv/englishkids
 docker compose pull
 docker compose up -d
 docker compose ps          # app: healthy, worker: running
-docker compose logs worker # "englishkids worker 0.1.0 started (openai, budget $5/month)"
+docker compose logs worker # "englishkids worker 0.1.1 started (openai, budget $5/month)"
 ```
 
 Produkcja startuje pusta: treści dodaje się w panelu. Przykładowe rozdziały z repo to treść demonstracyjna;
