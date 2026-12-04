@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { createPlayer } from "../src/audio/player.js";
+import { createPlayer, wakeOnTap } from "../src/audio/player.js";
 
 type FakeSource = {
   buffer: unknown;
@@ -138,4 +138,30 @@ test("play never rejects: a sound that cannot load is skipped", async () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   await expect(player.play("/media/missing.mp3")).resolves.toBeUndefined();
   warn.mockRestore();
+});
+
+test("play wakes a sleeping context at once, before the sound has loaded (Safari needs the tap's own tick)", () => {
+  const { asCtx, ctx } = fakeCtx();
+  const player = createPlayer({ ctx: asCtx, fetch: vi.fn(() => new Promise<Response>(() => {})) });
+  void player.play("/media/a.mp3");
+  expect(ctx.resume).toHaveBeenCalledTimes(1);
+});
+
+test("any tap wakes audio that went to sleep (tab in the background, a call), and nothing when it runs", async () => {
+  const { asCtx, ctx } = fakeCtx();
+  const player = createPlayer({ ctx: asCtx, fetch: okFetch() });
+  const page = new EventTarget();
+  const disarm = wakeOnTap(page, player);
+  page.dispatchEvent(new Event("touchend"));
+  expect(ctx.resume).toHaveBeenCalledTimes(1);
+  await Promise.resolve();
+  page.dispatchEvent(new Event("click"));
+  expect(ctx.resume).toHaveBeenCalledTimes(1); // running now
+  ctx.state = "interrupted";
+  page.dispatchEvent(new Event("keydown"));
+  expect(ctx.resume).toHaveBeenCalledTimes(2);
+  disarm();
+  ctx.state = "suspended";
+  page.dispatchEvent(new Event("click"));
+  expect(ctx.resume).toHaveBeenCalledTimes(2);
 });

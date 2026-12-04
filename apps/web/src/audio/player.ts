@@ -63,6 +63,9 @@ export function createPlayer({ ctx, fetch, nav }: Deps): Player {
     async play(url) {
       stop();
       const mine = generation;
+      // Safari lets audio wake only in the tap's own tick, so before awaiting the file, not after.
+      // Not only "suspended": iOS reports "interrupted" after a call or Siri.
+      if (ctx.state !== "running") void ctx.resume().catch(() => {});
       try {
         await load(url);
       } catch (e) {
@@ -71,8 +74,6 @@ export function createPlayer({ ctx, fetch, nav }: Deps): Player {
         return;
       }
       if (mine !== generation) return;
-      // Not only "suspended": iOS reports "interrupted" after a call or Siri, and play is the next user gesture.
-      if (ctx.state !== "running") void ctx.resume().catch(() => {});
       const src = ctx.createBufferSource();
       src.buffer = buffers.get(url) ?? null;
       src.connect(ctx.destination);
@@ -86,5 +87,22 @@ export function createPlayer({ ctx, fetch, nav }: Deps): Player {
         src.start();
       });
     },
+  };
+}
+
+/** Events Safari counts as a user gesture that may start audio. */
+const TAP_EVENTS = ["touchend", "click", "keydown"] as const;
+
+/**
+ * Wakes the audio context on any tap while it is not running: Safari suspends it when the tab goes to the
+ * background, the screen locks or a call comes in, and only a gesture may wake it again. Returns the cleanup.
+ */
+export function wakeOnTap(target: EventTarget, player: Player): () => void {
+  const wake = () => {
+    if (player.context.state !== "running") void player.unlock().catch(() => {});
+  };
+  for (const e of TAP_EVENTS) target.addEventListener(e, wake, { capture: true });
+  return () => {
+    for (const e of TAP_EVENTS) target.removeEventListener(e, wake, { capture: true });
   };
 }

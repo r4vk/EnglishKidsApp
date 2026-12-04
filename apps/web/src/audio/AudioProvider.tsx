@@ -1,5 +1,5 @@
-import { createContext, type ReactNode, useContext, useState } from "react";
-import { createPlayer, type Player } from "./player.js";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { createPlayer, type Player, wakeOnTap } from "./player.js";
 
 const AudioCtx = createContext<Player | null>(null);
 
@@ -8,6 +8,7 @@ export function AudioProvider({ player, children }: { player?: Player; children:
   const [value] = useState<Player>(
     () => player ?? createPlayer({ ctx: new AudioContext(), fetch: (...a) => fetch(...a), nav: navigator }),
   );
+  useEffect(() => wakeOnTap(document, value), [value]);
   return <AudioCtx.Provider value={value}>{children}</AudioCtx.Provider>;
 }
 
