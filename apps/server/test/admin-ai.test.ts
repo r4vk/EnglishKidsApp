@@ -24,15 +24,16 @@ const queuedTypes = async () =>
   (await db.select({ type: jobs.type }).from(jobs).where(eq(jobs.status, "queued"))).map((j) => j.type).sort();
 
 describe("admin AI pipeline", () => {
-  it("adding a word queues find_images and generate_audio and shows it processing", async () => {
+  it("adding an English word queues picture, recording and its Polish, and shows it processing", async () => {
     const ch = await makeChapter(db, { number: 1 });
     const res = await word("POST", `/chapters/${ch.id}/words`, { text: "kiwi" });
     expect(res.word).toMatchObject({ status: "processing" });
     expect(res.word?.jobs).toEqual([
       { type: "find_images", status: "queued", error: null },
       { type: "generate_audio", status: "queued", error: null },
+      { type: "translate", status: "queued", error: null },
     ]);
-    expect(await queuedTypes()).toEqual(["find_images", "generate_audio"]);
+    expect(await queuedTypes()).toEqual(["find_images", "generate_audio", "translate"]);
   });
 
   it("changing the text queues a new pronunciation and a new image search", async () => {
@@ -41,7 +42,8 @@ describe("admin AI pipeline", () => {
     expect(await queuedTypes()).toEqual([]);
     const res = await word("PATCH", `/words/${ch.words[0]!.id}`, { text: "kitten" });
     expect(res.word?.status).toBe("processing");
-    expect(await queuedTypes()).toEqual(["find_images", "generate_audio"]);
+    // The word had no Polish yet, so the AI adds it on the side.
+    expect(await queuedTypes()).toEqual(["find_images", "generate_audio", "translate"]);
   });
 
   it("picture jobs keep an approved word approved, since they only add candidates", async () => {
