@@ -14,7 +14,7 @@ export const content = bundle(
   chapter(2, [word(5, "apple"), word(6, "banana")]),
 );
 
-export function renderModule(kind: ExerciseKind, chapterId = 1) {
+export function renderModule(kind: ExerciseKind, chapterId = 1, rng: () => number = () => 0) {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const player = fakePlayer();
   const progress = createProgressStore(null);
@@ -30,7 +30,7 @@ export function renderModule(kind: ExerciseKind, chapterId = 1) {
         progress={progress}
         onDone={onDone}
         onBack={onBack}
-        rng={() => 0}
+        rng={rng}
       />
     </AudioProvider>,
   );

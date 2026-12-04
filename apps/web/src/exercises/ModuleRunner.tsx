@@ -12,10 +12,12 @@ import { Frame } from "../ui/Frame.js";
 import { useNarrow } from "../ui/useNarrow.js";
 import { ChoiceExercise } from "./ChoiceExercise.js";
 import type { ExerciseProps } from "./types.js";
+import { YesNoExercise } from "./YesNoExercise.js";
 
 /** Exercise component per mechanic; new kinds plug in here (spec 6.3). */
 const MECHANICS: Partial<Record<KindInfo["mechanic"], ComponentType<ExerciseProps>>> = {
   choice: ChoiceExercise,
+  "yes-no": YesNoExercise,
 };
 
 type Props = {
