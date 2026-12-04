@@ -133,3 +133,26 @@ test("img-snd shows speakers on the right that play when tapped", () => {
   fireEvent.pointerUp(board(), { pointerId: 1, ...centre(spk) });
   expect(player.play).toHaveBeenCalledWith("/media/3.mp3");
 });
+
+test("a second finger does not hijack the line", () => {
+  const { onWrong, onCorrect } = setup(words);
+  const a = item("left", 1);
+  const b = item("left", 2);
+  fireEvent.pointerDown(a, { pointerId: 1, ...centre(a) });
+  fireEvent.pointerDown(b, { pointerId: 2, ...centre(b) });
+  fireEvent.pointerMove(board(), { pointerId: 2, ...centre(item("right", 3)) });
+  fireEvent.pointerUp(board(), { pointerId: 2, ...centre(item("right", 3)) });
+  expect(onWrong).not.toHaveBeenCalled();
+  fireEvent.pointerMove(board(), { pointerId: 1, ...centre(item("right", 1)) });
+  fireEvent.pointerUp(board(), { pointerId: 1, ...centre(item("right", 1)) });
+  expect(onCorrect).toHaveBeenCalledWith(1);
+  expect(onWrong).not.toHaveBeenCalled();
+});
+
+test("in match-img-snd a picture does not give its word away", () => {
+  const { player } = setup(words, [], "match-img-snd");
+  const pic = item("left", 2);
+  fireEvent.pointerDown(pic, { pointerId: 1, ...centre(pic) });
+  fireEvent.pointerUp(board(), { pointerId: 1, ...centre(pic) });
+  expect(player.play).not.toHaveBeenCalled();
+});

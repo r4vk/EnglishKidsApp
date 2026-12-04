@@ -9,7 +9,7 @@ import { ANSWER_PAUSE_MS, type ExerciseProps } from "./types.js";
 
 type Side = "left" | "right";
 type Pt = { x: number; y: number };
-type Drag = { side: Side; id: number; x0: number; y0: number; x: number; y: number };
+type Drag = { pointerId: number; side: Side; id: number; x0: number; y0: number; x: number; y: number };
 
 const TAP_PX = 10;
 const SNAP_MS = 300;
@@ -58,16 +58,17 @@ export function MatchExercise({ kind, round, passed, onCorrect, onWrong, onRound
   };
 
   const start = (e: PointerEvent, side: Side, id: number) => {
-    if (linkedRef.current.includes(id) || linkedRef.current.length === board.left.length) return;
+    // One line at a time: a second finger (or the other hand) is ignored until the first one lifts.
+    if (dragRef.current || linkedRef.current.includes(id) || linkedRef.current.length === board.left.length) return;
     boardRef.current?.setPointerCapture?.(e.pointerId);
-    const d = { side, id, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
+    const d = { pointerId: e.pointerId, side, id, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
     dragRef.current = d;
     setDrag(d);
   };
 
   const move = (e: PointerEvent) => {
     const d = dragRef.current;
-    if (!d) return;
+    if (!d || d.pointerId !== e.pointerId) return;
     const next = { ...d, x: e.clientX, y: e.clientY };
     dragRef.current = next;
     setDrag(next);
@@ -75,12 +76,13 @@ export function MatchExercise({ kind, round, passed, onCorrect, onWrong, onRound
 
   const end = (e: PointerEvent) => {
     const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
     dragRef.current = null;
     setDrag(null);
-    if (!d) return;
     const word = byId.get(d.id) as PublicWord;
     if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < TAP_PX) {
-      if (d.side === "left" || sounds) void player.play(word.audioUrl);
+      // A picture speaks its word only when the other column is text; next to speakers it would give the answer away.
+      if ((d.side === "left" && !sounds) || (d.side === "right" && sounds)) void player.play(word.audioUrl);
       return;
     }
     const other: Side = d.side === "left" ? "right" : "left";
@@ -112,7 +114,8 @@ export function MatchExercise({ kind, round, passed, onCorrect, onWrong, onRound
     }
   };
 
-  const cancel = () => {
+  const cancel = (e: PointerEvent) => {
+    if (dragRef.current?.pointerId !== e.pointerId) return;
     dragRef.current = null;
     setDrag(null);
   };
