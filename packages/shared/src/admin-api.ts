@@ -69,3 +69,20 @@ export type AdminChapterDetail = z.infer<typeof AdminChapterDetail>;
 
 export const AdminError = z.object({ error: z.string() });
 export type AdminError = z.infer<typeof AdminError>;
+
+/** An empty hint means "no hint". */
+const hint = z
+  .string()
+  .trim()
+  .max(200)
+  .nullable()
+  .transform((v) => (v ? v : null));
+
+export const WordCreate = z.object({ text: trimmed(1, 40), aiHint: hint.optional() });
+export type WordCreate = z.input<typeof WordCreate>;
+
+export const WordUpdate = z.object({ text: trimmed(1, 40).optional(), aiHint: hint.optional() });
+export type WordUpdate = z.input<typeof WordUpdate>;
+
+export const WordMove = z.object({ direction: z.enum(["up", "down"]) });
+export type WordMove = z.infer<typeof WordMove>;
