@@ -19,6 +19,7 @@ describe("spa", () => {
     await writeFile(join(webDir, "index.html"), "<!doctype html><title>EK</title>");
     await writeFile(join(webDir, "assets", "app-abc123.js"), "console.log(1)");
     await writeFile(join(webDir, "favicon.svg"), "<svg/>");
+    await writeFile(join(webDir, "sw.js"), "self.addEventListener('fetch', () => {})");
     app = createApp({ config: loadConfig({ EK_WEB_DIR: webDir }), db });
   });
   afterEach(async () => close());
@@ -40,6 +41,13 @@ describe("spa", () => {
 
   it("serves other static files", async () => {
     expect((await app.request("/favicon.svg")).status).toBe(200);
+  });
+
+  it("serves the service worker without caching", async () => {
+    const res = await app.request("/sw.js");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-cache");
+    expect(res.headers.get("content-type")).toContain("javascript");
   });
 
   it("returns 404 for missing static files and traversal", async () => {

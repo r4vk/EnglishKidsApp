@@ -8,5 +8,6 @@
     "noEmit": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "test", "vite.config.ts", "vitest.config.ts"]
+  "include": ["src", "test", "vite.config.ts", "vitest.config.ts", "vite.sw.config.ts"],
+  "exclude": ["src/sw/sw.ts"]
 }
