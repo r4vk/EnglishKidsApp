@@ -6,6 +6,7 @@ import type { Db } from "../db/client.js";
 import { type AdminEnv, accessAuth, sameOriginWrites } from "./auth.js";
 import { chapterRoutes } from "./chapters.js";
 import { errorResponse } from "./http.js";
+import { uploadRoutes } from "./uploads.js";
 import { wordRoutes } from "./words.js";
 
 export interface AdminDeps {
@@ -25,6 +26,7 @@ export function adminRoutes(deps: AdminDeps): Hono<AdminEnv> {
   app.get("/me", (c) => c.json({ email: c.var.adminEmail, env: config.appEnv }));
   app.route("/", chapterRoutes(deps));
   app.route("/", wordRoutes(deps));
+  app.route("/", uploadRoutes(deps));
   app.onError(errorResponse);
   return app;
 }
