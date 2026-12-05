@@ -29,6 +29,9 @@ const REVERSE = Object.fromEntries(Object.entries(DICTIONARY).map(([pl, en]) => 
 /** Deterministic and offline: dev, CI and E2E run the whole pipeline without OpenAI. Costs nothing. */
 export function mockProvider(): AiProvider {
   return {
+    async depict({ word }) {
+      return { scene: `a ${word}`, query: word };
+    },
     async scoreImage({ word, title }) {
       const match = title.toLowerCase().includes(word.toLowerCase());
       return match

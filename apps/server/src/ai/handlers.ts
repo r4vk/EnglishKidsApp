@@ -73,8 +73,13 @@ async function nextRank(db: Db, wordId: number): Promise<number> {
   return (last?.rank ?? -1) + 1;
 }
 
+/** The picture idea for the word: searches, scores and drawings all aim at the same scene. */
+const depiction = (ai: AiProvider, word: EnglishWord, meter: Meter) =>
+  ai.depict({ word: word.text, hint: meaningHint(word) }, meter);
+
 async function findImages({ db, mediaDir, ai, images }: JobDeps, word: EnglishWord, meter: Meter): Promise<void> {
-  const hits = await images.search(word.text);
+  const { scene, query } = await depiction(ai, word, meter);
+  const hits = await images.search(query);
   const scored = [];
   for (const hit of hits) {
     let pic: Picture;
@@ -84,7 +89,7 @@ async function findImages({ db, mediaDir, ai, images }: JobDeps, word: EnglishWo
       continue; // one bad result (404, not a picture, too big) does not spoil the search
     }
     const { score, reason } = await ai.scoreImage(
-      { word: word.text, hint: meaningHint(word), title: hit.title, image: pic.webp, mime: "image/webp" },
+      { word: word.text, hint: meaningHint(word), scene, title: hit.title, image: pic.webp, mime: "image/webp" },
       meter,
     );
     scored.push({ hit, pic, score, reason });
@@ -121,7 +126,8 @@ async function findImages({ db, mediaDir, ai, images }: JobDeps, word: EnglishWo
 }
 
 async function generateImage({ db, mediaDir, ai }: JobDeps, word: EnglishWord, meter: Meter): Promise<void> {
-  const generated = await ai.generateImages({ word: word.text, hint: meaningHint(word) }, meter);
+  const { scene } = await depiction(ai, word, meter);
+  const generated = await ai.generateImages({ word: word.text, scene }, meter);
   const pics = [];
   for (const bytes of generated) pics.push(await processImage(bytes));
   let rank = await nextRank(db, word.id);

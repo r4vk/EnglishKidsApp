@@ -8,12 +8,12 @@ import { webImageSource } from "../src/ai/web-source.js";
 import { loadConfig } from "../src/config.js";
 
 // Smoke test of the real pipeline for one word, without the database (spec 10: pick the models with a real key).
-//   EK_OPENAI_API_KEY=… pnpm --filter @ek/server ai-smoke apple [--skip-image]
+//   EK_OPENAI_API_KEY=… pnpm --filter @ek/server ai-smoke apple [--pl jabłko] [--skip-image]
 // Prints every search hit with its licence and score, saves the files to a temp folder and shows the cost.
 
 const word = process.argv[2];
 if (!word || word.startsWith("-")) {
-  console.error("Użycie: pnpm --filter @ek/server ai-smoke <słowo> [--skip-image]");
+  console.error("Użycie: pnpm --filter @ek/server ai-smoke <słowo> [--pl <po polsku>] [--skip-image]");
   process.exit(2);
 }
 const config = loadConfig(process.env);
@@ -30,7 +30,13 @@ console.log(
   `Modele: ocena ${config.openai.visionModel}, obrazki ${config.openai.imageModel} (${config.openai.imageQuality}), mowa ${config.openai.ttsModel} (${config.openai.ttsMode}, głos ${config.openai.ttsVoice})`,
 );
 
-const hits = await images.search(word);
+const plAt = process.argv.indexOf("--pl");
+const pl = plAt > 0 ? process.argv[plAt + 1] : undefined;
+const hint = pl ? `po polsku: ${pl}` : null;
+const { scene, query } = await ai.depict({ word, hint }, meter);
+console.log(`\nScena: ${scene}\nZapytanie: ${query}`);
+
+const hits = await images.search(query);
 console.log(`\nWyniki wyszukiwania: ${hits.length}`);
 for (const [i, hit] of hits.entries()) {
   let pic: Awaited<ReturnType<typeof processImage>>;
@@ -41,7 +47,7 @@ for (const [i, hit] of hits.entries()) {
     continue;
   }
   const { score, reason } = await ai.scoreImage(
-    { word, hint: null, title: hit.title, image: pic.webp, mime: "image/webp" },
+    { word, hint, scene, title: hit.title, image: pic.webp, mime: "image/webp" },
     meter,
   );
   await writeFile(join(out, `hit-${String(i).padStart(2, "0")}-score-${score}.webp`), pic.webp);
@@ -49,7 +55,7 @@ for (const [i, hit] of hits.entries()) {
 }
 
 if (!process.argv.includes("--skip-image")) {
-  const generated = await ai.generateImages({ word, hint: null }, meter);
+  const generated = await ai.generateImages({ word, scene }, meter);
   for (const [i, png] of generated.entries()) await writeFile(join(out, `generated-${i + 1}.png`), png);
   console.log(`\nWygenerowane obrazki: ${generated.length}`);
 }

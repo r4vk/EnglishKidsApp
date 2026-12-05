@@ -4,7 +4,14 @@ import { describe, expect, it } from "vitest";
 import { mockProvider } from "../src/ai/mock-provider.js";
 
 const ai = mockProvider();
-const input = (title: string) => ({ word: "apple", hint: null, title, image: new Uint8Array(), mime: "image/webp" });
+const input = (title: string) => ({
+  word: "apple",
+  hint: null,
+  scene: "an apple",
+  title,
+  image: new Uint8Array(),
+  mime: "image/webp",
+});
 
 describe("mock AI provider", () => {
   it("mock scores a matching title high and others low", async () => {
@@ -13,7 +20,7 @@ describe("mock AI provider", () => {
   });
 
   it("mock generates two different images that sharp can read", async () => {
-    const [a, b] = await ai.generateImages({ word: "kiwi", hint: null }, { usd: 0 });
+    const [a, b] = await ai.generateImages({ word: "kiwi", scene: "a kiwi" }, { usd: 0 });
     expect(Buffer.from(a!).equals(Buffer.from(b!))).toBe(false);
     expect((await sharp(a!).metadata()).width).toBeGreaterThan(0);
   });

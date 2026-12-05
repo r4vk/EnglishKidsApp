@@ -210,18 +210,22 @@ Job        id, type, word_id, status{queued, running, done, failed}, attempts, r
 ### 7.3 Pozyskiwanie obrazków [decyzja: najpierw szukanie, potem generowanie]
 
 ```
+depict(word):                    [od v0.2.3]
+  model tekstowy OpenAI: słowo + polski + ai_hint → scena (jedno zdanie) + zapytanie (2–4 słowa kluczowe)
+  rzeczownik: sama rzecz; przymiotnik: rzecz z tą cechą, przesadzona, jako główna postać (+ ewentualnie mały,
+  blady obiekt do porównania w tle); czasownik: dziecko albo zwierzę, które to robi
 find_images(word):
-  zapytanie = text (+ ai_hint)
+  zapytanie = depict(word).zapytanie
   ├─ Openverse API          (licencje: CC0, PDM, CC BY, CC BY-SA)   [propozycja: bez NC/ND]
   └─ Wikimedia Commons API  (te same licencje, metadane autora z API)
   → do ~20 kandydatów, pobranie miniatur
   → ocena każdego przez model wizyjny OpenAI: 0–10 za „czytelnie pokazuje <słowo> w znaczeniu <podpowiedź>,
-    jeden obiekt, bez tekstu, odpowiednie dla 6-latka” + krótkie uzasadnienie
+    jak <scena>, bez tekstu, odpowiednie dla 6-latka” + krótkie uzasadnienie
   → top 4 z oceną ≥ progu zapisane jako Candidate
   → jeśli żaden nie przekracza progu: automatycznie generate_image
 generate_image(word):
-  model obrazów OpenAI, stały prompt stylu („prosta, kolorowa ilustracja dla dzieci, jeden obiekt,
-  białe tło, bez napisów”) + słowo + podpowiedź → 2 warianty jako Candidate
+  model obrazów OpenAI, stały prompt stylu („prosta, kolorowa ilustracja dla dzieci, główna postać duża
+  i wyraźna z przodu, reszta mała i blada, białe tło, bez napisów”) + scena z depict → 2 warianty jako Candidate
 ```
 
 - Obrazy skalowane do WebP (np. 512 px), nazwa pliku = hash treści.

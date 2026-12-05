@@ -6,9 +6,19 @@ export interface Meter {
   usd: number;
 }
 
+/** What a picture of the word should show, and how to search for one. */
+export interface Depiction {
+  /** One English sentence: the picture a six-year-old would understand ("a big elephant next to a tiny mouse"). */
+  scene: string;
+  /** A few English keywords for the free image libraries ("big elephant small mouse"). */
+  query: string;
+}
+
 export interface ScoreInput {
   word: string;
   hint: string | null;
+  /** The picture that would show the word (see Depiction). */
+  scene: string;
   /** The title from the search result; only the mock uses it. */
   title: string;
   image: Uint8Array;
@@ -16,10 +26,15 @@ export interface ScoreInput {
 }
 
 export interface AiProvider {
+  /**
+   * Turns the word into a picture idea. A noun is the thing itself; an adjective ("old", "long") or a verb has no
+   * single object, so it becomes a scene that makes the meaning obvious, best with a contrast.
+   */
+  depict(input: { word: string; hint: string | null }, meter: Meter): Promise<Depiction>;
   /** How well the picture shows the word to a child who cannot read, 0–10, with a short reason in Polish. */
   scoreImage(input: ScoreInput, meter: Meter): Promise<{ score: number; reason: string }>;
   /** Two picture variants in the fixed children's style (spec 7.3). */
-  generateImages(input: { word: string; hint: string | null }, meter: Meter): Promise<Uint8Array[]>;
+  generateImages(input: { word: string; scene: string }, meter: Meter): Promise<Uint8Array[]>;
   /** The word spoken in British English, as MP3. */
   speak(text: string, meter: Meter): Promise<Uint8Array>;
   /** The word in the other language: Polish → British English, or English → Polish. Raw answer; the job checks it. */

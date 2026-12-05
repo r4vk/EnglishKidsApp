@@ -6,7 +6,7 @@ import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { type JobDeps, meaningHint, runJob } from "../src/ai/handlers.js";
 import type { ImageHit, ImageSource } from "../src/ai/image-source.js";
-import { AiError, type AiProvider, type Meter } from "../src/ai/provider.js";
+import { AiError, type AiProvider, type Depiction, type Meter } from "../src/ai/provider.js";
 import { enqueue } from "../src/ai/queue.js";
 import type { Db } from "../src/db/client.js";
 import { assets, candidates, chapters, jobs, words } from "../src/db/schema.js";
@@ -48,11 +48,19 @@ const hit = (title: string, extra: Partial<ImageHit> = {}): ImageHit => ({
  * Scores come from the title: "s7" scores 7. "broken" cannot be downloaded.
  * Translation answers `translations[text]`, else "<text>-en"/"<text>-pl".
  */
-function fakes(titles: string[], costPerCall = 0.01, translations: Record<string, string> = {}) {
+function fakes(
+  titles: string[],
+  costPerCall = 0.01,
+  translations: Record<string, string> = {},
+  depictions: Record<string, Depiction> = {},
+) {
   const hints: (string | null)[] = [];
+  const queries: string[] = [];
+  const scenes: { scored: string[]; drawn: string[]; asked: (string | null)[] } = { scored: [], drawn: [], asked: [] };
   let shade = 0;
   const images: ImageSource = {
-    async search() {
+    async search(query) {
+      queries.push(query);
       return titles.map((t) => hit(t));
     },
     async download(h) {
@@ -61,13 +69,20 @@ function fakes(titles: string[], costPerCall = 0.01, translations: Record<string
     },
   };
   const ai: AiProvider = {
-    async scoreImage({ title, hint }, meter) {
+    async depict({ word, hint }, meter) {
+      meter.usd += costPerCall;
+      scenes.asked.push(hint);
+      return depictions[word] ?? { query: word, scene: `a ${word}` };
+    },
+    async scoreImage({ title, hint, scene }, meter) {
       meter.usd += costPerCall;
       hints.push(hint);
+      scenes.scored.push(scene);
       return { score: Number(title.replace(/\D/g, "")) || 0, reason: `ocena ${title}` };
     },
-    async generateImages(_input, meter) {
+    async generateImages({ scene }, meter) {
       meter.usd += costPerCall;
+      scenes.drawn.push(scene);
       return [await png(200), await png(220)];
     },
     async speak(text, meter) {
@@ -79,7 +94,7 @@ function fakes(titles: string[], costPerCall = 0.01, translations: Record<string
       return translations[text] ?? `${text}-${from === "pl" ? "en" : "pl"}`;
     },
   };
-  return { images, ai, hints };
+  return { images, ai, hints, queries, scenes };
 }
 
 async function wordWith(
@@ -263,7 +278,7 @@ describe("generate_image and generate_audio", () => {
   it("the meter adds up the provider costs", async () => {
     const w = await wordWith();
     const meter = await run(fakes(["s7", "s8", "s9"], 0.02), "find_images", w.id, { usd: 0.5 });
-    expect(meter.usd).toBeCloseTo(0.56, 6);
+    expect(meter.usd).toBeCloseTo(0.58, 6); // the picture idea, then three scores
   });
 });
 
@@ -343,6 +358,24 @@ describe("translate", () => {
     const f = fakes(["s9"]);
     await run(f, "find_images", w.id);
     expect(f.hints).toEqual(["po polsku: nietoperz"]);
+  });
+
+  it("find_images searches for what shows the word and judges pictures against that scene (adjectives)", async () => {
+    const w = await wordWith({ text: "old", textPl: "stary" });
+    const old = { query: "old man walking stick", scene: "a very old grandpa with a walking stick" };
+    const f = fakes(["s9", "s7"], 0.01, {}, { old });
+    await run(f, "find_images", w.id);
+    expect(f.scenes.asked).toEqual(["po polsku: stary"]);
+    expect(f.queries).toEqual(["old man walking stick"]);
+    expect(f.scenes.scored).toEqual([old.scene, old.scene]);
+  });
+
+  it("generate_image draws the scene that shows the word", async () => {
+    const w = await wordWith({ text: "big", textPl: "duży" });
+    const big = { query: "big elephant", scene: "a big elephant next to a tiny mouse" };
+    const f = fakes([], 0.01, {}, { big });
+    await run(f, "generate_image", w.id);
+    expect(f.scenes.drawn).toEqual([big.scene]);
   });
 
   it("meaningHint joins Polish and the admin's hint", () => {

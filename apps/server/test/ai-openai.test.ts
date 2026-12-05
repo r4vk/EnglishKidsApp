@@ -7,7 +7,14 @@ import { fakeFetch, json } from "./helpers/fake-fetch.js";
 const API = "https://api.openai.com/v1";
 const base = loadConfig({}).openai;
 const image = new Uint8Array([1, 2, 3]);
-const scoreInput = { word: "apple", hint: "the fruit", title: "Red apple", image, mime: "image/webp" };
+const scoreInput = {
+  word: "apple",
+  hint: "the fruit",
+  scene: "a red apple",
+  title: "Red apple",
+  image,
+  mime: "image/webp",
+};
 
 const chatReply = (content: string, usage = { prompt_tokens: 1000, completion_tokens: 100 }) =>
   json({ choices: [{ message: { content } }], usage });
@@ -26,6 +33,45 @@ describe("OpenAI provider", () => {
     expect(JSON.stringify(body.messages)).toContain("data:image/webp;base64,AQID");
     expect(JSON.stringify(body.messages)).toContain("apple");
     expect(f.calls[0]!.headers.get("authorization")).toBe("Bearer sk-test");
+  });
+
+  it("scoreImage judges the picture against the scene, not as one object (adjectives, verbs)", async () => {
+    const f = fakeFetch([[`${API}/chat/completions`, chatReply('{"score":8,"reason":"x"}')]]);
+    await provider(f).scoreImage(
+      { ...scoreInput, word: "old", scene: "an old grandpa with a walking stick" },
+      {
+        usd: 0,
+      },
+    );
+    const text = JSON.stringify(f.calls[0]!.body);
+    expect(text).toContain("an old grandpa with a walking stick");
+    expect(text).not.toContain("one clear object");
+  });
+
+  it("depict asks for a scene and a search query that show the word, and charges tokens", async () => {
+    const f = fakeFetch([
+      [
+        `${API}/chat/completions`,
+        chatReply('{"scene":" a big elephant next to a tiny mouse ","query":" big elephant small mouse "}'),
+      ],
+    ]);
+    const meter: Meter = { usd: 0 };
+    expect(await provider(f).depict({ word: "big", hint: "po polsku: duży" }, meter)).toEqual({
+      scene: "a big elephant next to a tiny mouse",
+      query: "big elephant small mouse",
+    });
+    const body = f.calls[0]!.body as { response_format: { type: string } };
+    expect(body.response_format.type).toBe("json_schema");
+    const text = JSON.stringify(body);
+    expect(text).toContain('\\"big\\"');
+    expect(text).toContain("po polsku: duży");
+    expect(text).toMatch(/adjective/i);
+    expect(meter.usd).toBeGreaterThan(0);
+  });
+
+  it("a depict reply without a scene or query is an AiError", async () => {
+    const f = fakeFetch([[`${API}/chat/completions`, chatReply('{"scene":"","query":"x"}')]]);
+    await expect(provider(f).depict({ word: "big", hint: null }, { usd: 0 })).rejects.toThrow(AiError);
   });
 
   it("scoreImage clamps a score outside 0-10", async () => {
@@ -89,10 +135,10 @@ describe("OpenAI provider", () => {
       [`${API}/images/generations`, json({ data: [{ b64_json: png.toString("base64") }, { b64_json: "AAEC" }] })],
     ]);
     const meter: Meter = { usd: 0 };
-    const out = await provider(f).generateImages({ word: "kiwi", hint: null }, meter);
+    const out = await provider(f).generateImages({ word: "kiwi", scene: "a kiwi fruit cut in half" }, meter);
     expect(out.map((b) => Buffer.from(b).toString("base64"))).toEqual([png.toString("base64"), "AAEC"]);
     expect(f.calls[0]!.body).toMatchObject({ model: "gpt-image-2", n: 2, size: "1024x1024", quality: "medium" });
-    expect(String((f.calls[0]!.body as { prompt: string }).prompt)).toContain("kiwi");
+    expect(String((f.calls[0]!.body as { prompt: string }).prompt)).toContain("a kiwi fruit cut in half");
     expect(meter.usd).toBeCloseTo(0.106, 6);
   });
 

@@ -29,6 +29,30 @@ const TRANSLATION_SCHEMA = {
   additionalProperties: false,
 };
 
+const DEPICTION_SCHEMA = {
+  type: "object",
+  properties: { scene: { type: "string" }, query: { type: "string" } },
+  required: ["scene", "query"],
+  additionalProperties: false,
+};
+const SCENE_MAX = 200;
+const QUERY_MAX = 80;
+
+const depictPrompt = (word: string, hint: string | null) =>
+  `A Polish six-year-old who cannot read yet learns the English word "${word}"` +
+  (hint ? ` (${hint})` : "") +
+  ". Describe one simple picture that makes its meaning obvious. " +
+  'A concrete noun: just that thing ("a cat"). ' +
+  // One clear main subject: a picture with "short" and "long" in equal parts could be either word.
+  "An adjective has no object of its own: one everyday thing or person that clearly has the quality, " +
+  'exaggerated, is the main subject (old: "a very old grandpa with a walking stick"; new: "a shiny new toy car ' +
+  'with a gift bow"). Only when the quality cannot be seen without a comparison (big, small, long, short), add ' +
+  'one small, pale reference object behind it (short: "a very short stubby pencil in front, a pale long pencil ' +
+  'behind it"). ' +
+  "A verb: a child or an animal doing it. Nothing scary, no text. " +
+  'Answer as JSON: {"scene": one English sentence under 25 words, ' +
+  '"query": 2-4 English keywords to find such a photo or clip art in a free image library}.';
+
 const translatePrompt = (text: string, from: "pl" | "en") =>
   from === "pl"
     ? "Translate this Polish word from a first-grade English lesson into British English. Give the single word or " +
@@ -72,7 +96,33 @@ export function openaiProvider(opts: { apiKey: string; config: OpenAiConfig; fet
   }
 
   return {
-    async scoreImage({ word, hint, image, mime }, meter) {
+    async depict({ word, hint }, meter) {
+      const res = await post("/chat/completions", {
+        model: config.visionModel,
+        response_format: {
+          type: "json_schema",
+          json_schema: { name: "depiction", strict: true, schema: DEPICTION_SCHEMA },
+        },
+        messages: [{ role: "user", content: depictPrompt(word, hint) }],
+      });
+      const data = (await res.json()) as {
+        choices?: { message?: { content?: string } }[];
+        usage?: { prompt_tokens?: number; completion_tokens?: number };
+      };
+      chargeTokens(meter, config.visionModel, data.usage);
+      let parsed: { scene?: unknown; query?: unknown };
+      try {
+        parsed = JSON.parse(data.choices?.[0]?.message?.content ?? "");
+      } catch {
+        throw unexpected();
+      }
+      const scene = typeof parsed.scene === "string" ? parsed.scene.trim().slice(0, SCENE_MAX) : "";
+      const query = typeof parsed.query === "string" ? parsed.query.trim().slice(0, QUERY_MAX) : "";
+      if (scene === "" || query === "") throw unexpected();
+      return { scene, query };
+    },
+
+    async scoreImage({ word, hint, scene, image, mime }, meter) {
       const about = hint ? `"${word}" (${hint})` : `"${word}"`;
       const res = await post("/chat/completions", {
         model: config.visionModel,
@@ -85,8 +135,9 @@ export function openaiProvider(opts: { apiKey: string; config: OpenAiConfig; fet
                 type: "text",
                 text:
                   `Rate from 0 to 10 how well this picture shows the English word ${about} to a six-year-old who ` +
-                  "cannot read yet. 10 means one clear object that is unmistakably this word, with no text or letters, " +
-                  "nothing scary and nothing that could be mistaken for another word. " +
+                  `cannot read yet. A good picture for it: ${scene}. 10 means a simple, clear picture from which ` +
+                  "the child would guess exactly this word, with no text or letters, nothing scary and nothing that " +
+                  "could be mistaken for another word. " +
                   'Answer as JSON: {"score": number, "reason": one short sentence in Polish}.',
               },
               { type: "image_url", image_url: { url: `data:${mime};base64,${Buffer.from(image).toString("base64")}` } },
@@ -133,14 +184,15 @@ export function openaiProvider(opts: { apiKey: string; config: OpenAiConfig; fet
       return parsed.translation.trim().toLowerCase();
     },
 
-    async generateImages({ word, hint }, meter) {
-      const subject = hint ? `${word} (${hint})` : word;
+    async generateImages({ scene }, meter) {
       const res = await post("/images/generations", {
         model: config.imageModel,
-        // Spec 7.3: a simple, colourful children's illustration, one object, white background, no text.
+        // Spec 7.3: a simple, colourful children's illustration on a white background, no text. The scene says
+        // what to draw: one object for a noun, a small contrast for an adjective.
         prompt:
-          `A simple, colourful illustration for young children showing: ${subject}. ` +
-          "Exactly one object, centred, on a plain white background. No text, letters or numbers.",
+          `A simple, colourful illustration for young children showing: ${scene}. ` +
+          "The main subject is large, bright and in front; anything else is small and pale. " +
+          "Centred on a plain white background. No text, letters or numbers.",
         n: 2,
         size: "1024x1024",
         quality: config.imageQuality,
