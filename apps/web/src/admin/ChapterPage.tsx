@@ -1,4 +1,4 @@
-import type { AdminChapterDetail, AdminWord } from "@ek/shared";
+import type { AdminChapterDetail, AdminChapterSummary, AdminWord } from "@ek/shared";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { AiBanner } from "./AiBanner.js";
 import type { AdminApi } from "./api.js";
@@ -7,7 +7,7 @@ import { errorMessage } from "./messages.js";
 import { publishBlocker } from "./publish.js";
 import { ReviewOne } from "./ReviewOne.js";
 import { nextQueue } from "./review.js";
-import { WordRow } from "./WordRow.js";
+import { chapterName, WordRow } from "./WordRow.js";
 import { WordTable } from "./WordTable.js";
 
 const POLL_MS = 3000;
@@ -35,6 +35,9 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
   // Words waiting for a look, shown one at a time; `reviewing` stays true once there was something to look at.
   const [queue, setQueue] = useState<number[]>([]);
   const [reviewing, setReviewing] = useState(false);
+  // Other chapters, for moving a word added to the wrong one; and what the last move did.
+  const [allChapters, setAllChapters] = useState<AdminChapterSummary[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
 
   // Each load gets a number; only the newest answer is shown, so a slow poll cannot undo a later action's result.
   const loads = useRef(0);
@@ -49,6 +52,12 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
   useEffect(() => {
     load().catch((e: unknown) => setError(errorMessage(e)));
   }, [load]);
+  useEffect(() => {
+    api
+      .chapters()
+      .then(setAllChapters)
+      .catch(() => {}); // without the list, only "move to chapter" is unavailable
+  }, [api]);
 
   // While the worker is busy with any word, look again every few seconds.
   const working = chapter?.words.some((w) => w.jobs.some((j) => j.status !== "failed")) ?? false;
@@ -66,6 +75,7 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
     async (action: () => Promise<unknown>): Promise<boolean> => {
       setBusy(true);
       setError(null);
+      setNotice(null);
       try {
         await action();
         await load();
@@ -106,6 +116,13 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
     if (await act(() => api.updateChapter(chapterId, body))) setRenaming(null);
   };
 
+  const others = allChapters.filter((c) => c.id !== chapterId);
+  const moveTo = async (w: AdminWord, to: number) => {
+    const dest = others.find((c) => c.id === to);
+    if (dest && (await act(() => api.moveWordToChapter(w.id, to))))
+      setNotice(`„${w.text ?? w.textPl ?? ""}” jest teraz w rozdziale ${chapterName(dest)}.`);
+  };
+
   const current = chapter?.words.find((w) => w.id === queue[0]) ?? null;
   const blocker = chapter ? publishBlocker(chapter.visibleCount) : null;
   const coverId = chapter?.coverWordId ?? chapter?.words.find((w) => w.imageUrl)?.id ?? null;
@@ -119,6 +136,11 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
       {error && (
         <p className="admin-error" role="alert">
           {error}
+        </p>
+      )}
+      {notice && (
+        <p className="admin-notice" role="status">
+          {notice}
         </p>
       )}
       {chapter && (
@@ -265,6 +287,8 @@ export function ChapterPage({ api, chapterId, onBack }: { api: AdminApi; chapter
                         api={api}
                         act={act}
                         onSetCover={() => act(() => api.updateChapter(chapterId, { coverWordId: w.id }))}
+                        others={others}
+                        onMoveTo={(to) => void moveTo(w, to)}
                       />
                     ))}
                   </ul>

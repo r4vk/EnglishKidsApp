@@ -148,4 +148,7 @@ export const WordUpdate = z.object({
 export type WordUpdate = z.input<typeof WordUpdate>;
 
 export const WordMove = z.object({ direction: z.enum(["up", "down"]) });
+/** Moves a word to the end of another chapter (a word added to the wrong one). */
+export const WordChapter = z.object({ chapterId: z.number().int().positive() });
+export type WordChapter = z.infer<typeof WordChapter>;
 export type WordMove = z.infer<typeof WordMove>;

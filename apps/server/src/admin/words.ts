@@ -1,4 +1,4 @@
-import { type JobType, WordBatch, WordCreate, WordMove, WordUpdate } from "@ek/shared";
+import { type JobType, WordBatch, WordChapter, WordCreate, WordMove, WordUpdate } from "@ek/shared";
 import { and, asc, eq, max } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { enqueue, refreshWordStatus, wordJobs } from "../ai/queue.js";
@@ -172,6 +172,27 @@ export function wordRoutes({ db, content }: AdminDeps): Hono<AdminEnv> {
       });
       changed();
       return c.json((await adminChapterDetail(db, row.chapterId))?.words ?? []);
+    })
+    .post("/words/:id/chapter", async (c) => {
+      const id = idParam(c, "id");
+      const { chapterId } = await jsonBody(c, WordChapter);
+      const row = await wordRow(db, id);
+      await chapterOr404(db, chapterId);
+      if (chapterId !== row.chapterId) {
+        // Picture, recording and approval travel with the word; the old chapter loses it as its cover.
+        await db.transaction(async (tx) => {
+          await tx
+            .update(chapters)
+            .set({ coverWordId: null })
+            .where(and(eq(chapters.id, row.chapterId), eq(chapters.coverWordId, id)));
+          await tx
+            .update(words)
+            .set({ chapterId, sortOrder: await nextSortOrder(tx, chapterId) })
+            .where(eq(words.id, id));
+        });
+        changed();
+      }
+      return c.json(await adminChapterDetail(db, row.chapterId));
     })
     .post("/words/:id/approve", async (c) => {
       const id = idParam(c, "id");

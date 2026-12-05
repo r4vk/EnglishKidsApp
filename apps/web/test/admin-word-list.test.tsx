@@ -3,7 +3,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ChapterPage } from "../src/admin/ChapterPage.js";
-import { detail, fakeApi, word } from "./admin-fakes.js";
+import { detail, fakeApi, summary, word } from "./admin-fakes.js";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -96,6 +96,46 @@ describe("compact word list", () => {
     await userEvent.click(within(dog).getByRole("menuitem", { name: "Usuń" }));
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining("„dog”"));
     expect(api.deleteWord).toHaveBeenCalledWith(2);
+  });
+
+  test("⋯ → Przenieś do rozdziału moves the word to the chosen chapter and says where it went", async () => {
+    let words = [complete({ id: 1, text: "cat" }), complete({ id: 2, text: "pencil case", textPl: "piórnik" })];
+    const { api } = setup([], {
+      chapter: vi.fn(async () => detail(words)),
+      chapters: vi.fn(async () => [
+        summary({ id: 1, number: 1, title: "Zwierzęta" }),
+        summary({ id: 2, number: 2, title: "Szkoła" }),
+        summary({ id: 3, number: 3, title: "Kolory" }),
+      ]),
+      moveWordToChapter: vi.fn(async () => {
+        words = words.filter((w) => w.id !== 2);
+        return detail(words);
+      }),
+    });
+    const pencil = await row("pencil case");
+    await userEvent.click(within(pencil).getByRole("button", { name: "Więcej" }));
+    await userEvent.click(within(pencil).getByRole("menuitem", { name: "Przenieś do rozdziału…" }));
+    const target = within(pencil).getByLabelText("Przenieś do rozdziału");
+    // The chapter the word is already in is not offered.
+    expect(within(target).queryByRole("option", { name: "1. Zwierzęta" })).not.toBeInTheDocument();
+    expect(within(pencil).getByRole("button", { name: "Przenieś" })).toBeDisabled();
+    await userEvent.selectOptions(target, "2. Szkoła");
+    await userEvent.click(within(pencil).getByRole("button", { name: "Przenieś" }));
+    expect(api.moveWordToChapter).toHaveBeenCalledWith(2, 2);
+    expect(await screen.findByRole("status")).toHaveTextContent("„pencil case” jest teraz w rozdziale 2. Szkoła.");
+    expect(screen.queryByText("pencil case", { selector: "strong" })).not.toBeInTheDocument();
+  });
+
+  test("moving can be cancelled", async () => {
+    const { api } = setup([complete({ id: 1, text: "cat" }), complete({ id: 2, text: "dog" })], {
+      chapters: vi.fn(async () => [summary({ id: 1, number: 1 }), summary({ id: 2, number: 2, title: "B" })]),
+    });
+    const dog = await row("dog");
+    await userEvent.click(within(dog).getByRole("button", { name: "Więcej" }));
+    await userEvent.click(within(dog).getByRole("menuitem", { name: "Przenieś do rozdziału…" }));
+    await userEvent.click(within(dog).getByRole("button", { name: "Anuluj" }));
+    expect(within(dog).queryByLabelText("Przenieś do rozdziału")).not.toBeInTheDocument();
+    expect(api.moveWordToChapter).not.toHaveBeenCalled();
   });
 
   test("editing Polish only sends textPl and does not ask about losing approval", async () => {

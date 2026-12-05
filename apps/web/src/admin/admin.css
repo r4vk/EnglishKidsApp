@@ -603,3 +603,18 @@
 .admin-review-done p {
   margin: 0;
 }
+
+.admin-move {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.admin-notice {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #e8f5e9;
+  color: #1b5e20;
+}

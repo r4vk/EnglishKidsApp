@@ -73,7 +73,8 @@ Polskie polecenia głosowe są w `apps/web/src/assets/prompts/`, nagrane `apps/w
 `/admin`: słówka wpisuje się w tabelce po polsku albo po angielsku i zapisuje całą listę naraz; AI tłumaczy brakującą
 stronę i przygotowuje obrazki oraz wymowę w tle. Gotowe słówka admin przegląda pojedynczo (obrazek, nagranie,
 „Zatwierdź”), a polskie tłumaczenie widzi tylko panel. Dalej: rozdziały, wgrywanie obrazka (zapisywany jako WebP 512 px) i nagrania MP3, zatwierdzanie,
-publikacja i ukrywanie. Dziecko widzi zmianę przy następnym uruchomieniu modułu. W dev panel działa bez logowania
+publikacja i ukrywanie. Słówko dodane do złego rozdziału przenosi się z menu ⋯ („Przenieś do rozdziału…”) razem z
+obrazkiem, nagraniem i zatwierdzeniem. Dziecko widzi zmianę przy następnym uruchomieniu modułu. W dev panel działa bez logowania
 (żółty pasek „DEV”). W prod `/admin*` i `/api/admin*` chroni Cloudflare Access, a aplikacja dodatkowo sprawdza
 podpisany token i listę adresów `EK_ADMIN_EMAILS`. Bez `EK_CF_ACCESS_TEAM_DOMAIN` i `EK_CF_ACCESS_AUD`
 aplikacja w prod nie wystartuje.

@@ -7,14 +7,17 @@ import { openChapter, start } from "./helpers.js";
 const seed = (name: string) => fileURLToPath(new URL(`../../server/seed-assets/${name}`, import.meta.url));
 
 const number = 900 + Math.floor(Math.random() * 99);
+// The move test's two chapters (numbers go up to 999).
+const target = 700 + Math.floor(Math.random() * 99);
+const wrong = target + 100;
 
-async function removeChapter(request: APIRequestContext, baseURL: string) {
+async function removeChapters(request: APIRequestContext, baseURL: string) {
   const list = (await (await request.get("/api/admin/chapters")).json()) as { id: number; number: number }[];
-  const mine = list.find((c) => c.number === number);
-  if (mine) await request.delete(`/api/admin/chapters/${mine.id}`, { headers: { Origin: new URL(baseURL).origin } });
+  for (const c of list.filter((c) => [number, target, wrong].includes(c.number)))
+    await request.delete(`/api/admin/chapters/${c.id}`, { headers: { Origin: new URL(baseURL).origin } });
 }
 
-test.afterAll(async ({ request, baseURL }) => removeChapter(request, baseURL as string));
+test.afterAll(async ({ request, baseURL }) => removeChapters(request, baseURL as string));
 
 test("admin adds words by table, reviews them one by one and publishes", async ({ page, context, request }) => {
   await newChapter(page, number, "E2E Mix");
@@ -73,4 +76,27 @@ test("admin navigation is not taken over by the service worker", async ({ page, 
   const res = await page.goto("/admin");
   expect(res?.fromServiceWorker()).toBe(false);
   await expect(page.getByRole("heading", { name: "Rozdziały" })).toBeVisible();
+});
+
+test("a word added to the wrong chapter moves to another one", async ({ page, request }) => {
+  await newChapter(page, target, "E2E Cel");
+  await newChapter(page, wrong, "E2E Pomyłka");
+  await addWords(page, [["", "ruler"]]);
+  const row = page.getByRole("listitem").filter({ has: page.getByText("ruler", { exact: true }) });
+  // The word may sit in a folded group while the mock AI works on it.
+  const group = page.locator("details", { has: row });
+  if ((await group.getAttribute("open")) === null) await group.locator("summary").click();
+  await row.getByRole("button", { name: "Więcej" }).click();
+  await row.getByRole("menuitem", { name: "Przenieś do rozdziału…" }).click();
+  await row.getByLabel("Przenieś do rozdziału").selectOption({ label: `${target}. E2E Cel` });
+  await row.getByRole("button", { name: "Przenieś" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "jest teraz" })).toHaveText(
+    `„ruler” jest teraz w rozdziale ${target}. E2E Cel.`,
+  );
+  await expect(page.getByText("ruler", { exact: true })).toHaveCount(0);
+
+  const list = (await (await request.get("/api/admin/chapters")).json()) as { id: number; number: number }[];
+  const dest = list.find((c) => c.number === target);
+  const detail = await (await request.get(`/api/admin/chapters/${dest?.id}`)).json();
+  expect(detail.words.map((w: { text: string }) => w.text)).toEqual(["ruler"]);
 });

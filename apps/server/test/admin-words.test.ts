@@ -80,6 +80,38 @@ describe("admin words", () => {
     expect((await t.json("POST", `/words/${a?.id}/move`, { direction: "left" })).status).toBe(400);
   });
 
+  it("moves a word to the end of another chapter, keeping its picture, recording and approval", async () => {
+    const from = await makeChapter(db, { number: 1, words: [{ text: "a" }, { text: "pencil" }] });
+    const to = await makeChapter(db, { number: 2, words: [{ text: "b" }] });
+    const pencil = from.words[1]!;
+    await db.update(chapters).set({ coverWordId: pencil.id }).where(eq(chapters.id, from.id));
+    const res = await t.json("POST", `/words/${pencil.id}/chapter`, { chapterId: to.id });
+    expect(res.status).toBe(200);
+    const left = AdminChapterDetail.parse(res.body);
+    expect(left.id).toBe(from.id);
+    expect(left.words.map((w) => w.text)).toEqual(["a"]);
+    expect(left.coverWordId).toBeNull(); // the cover went with the word
+    const [moved] = await db.select().from(words).where(eq(words.id, pencil.id));
+    expect(moved).toMatchObject({ chapterId: to.id, sortOrder: 1, status: "approved" });
+    expect(moved?.imageAssetId).not.toBeNull();
+    expect(moved?.audioAssetId).not.toBeNull();
+    expect(t.invalidate).toHaveBeenCalled();
+  });
+
+  it("moving a word to a missing chapter is 404, and to its own chapter changes nothing", async () => {
+    const ch = await makeChapter(db, { number: 1, words: [{ text: "a" }, { text: "b" }] });
+    const a = ch.words[0]!;
+    expect((await t.json("POST", `/words/${a.id}/chapter`, { chapterId: 999 })).status).toBe(404);
+    expect((await t.json("POST", `/words/${a.id}/chapter`, { chapterId: "x" })).status).toBe(400);
+    const same = await t.json("POST", `/words/${a.id}/chapter`, { chapterId: ch.id });
+    expect(same.status).toBe(200);
+    expect(AdminChapterDetail.parse(same.body).words.map((w) => [w.text, w.sortOrder])).toEqual([
+      ["a", 0],
+      ["b", 1],
+    ]);
+    expect((await t.json("POST", "/words/999/chapter", { chapterId: ch.id })).status).toBe(404);
+  });
+
   it("approves only a complete word", async () => {
     const ch = await makeChapter(db, {
       number: 1,

@@ -1,4 +1,5 @@
-import type { AdminWord, JobType } from "@ek/shared";
+import type { AdminChapterSummary, AdminWord, JobType } from "@ek/shared";
+import { type FormEvent, useState } from "react";
 import type { AdminApi } from "./api.js";
 import { ImageInfo, InfoButton, Popover } from "./InfoButton.js";
 import { type Act, WordDetails } from "./WordDetails.js";
@@ -44,13 +45,33 @@ interface Props {
   api: AdminApi;
   act: Act;
   onSetCover: () => void;
+  /** Chapters the word can move to (all but its own). */
+  others: readonly AdminChapterSummary[];
+  onMoveTo: (chapterId: number) => void;
 }
+
+export const chapterName = (c: { number: number; title: string }) => `${c.number}. ${c.title}`;
 
 /**
  * One word as a single line: picture, English · Polish, status, ▶, ⓘ and ⋯. Tapping the line opens its details;
  * rarely used actions (cover, order, delete) wait in the ⋯ menu.
  */
-export function WordRow({ word: w, expanded, onToggle, isCover, isFirst, isLast, busy, api, act, onSetCover }: Props) {
+export function WordRow({
+  word: w,
+  expanded,
+  onToggle,
+  isCover,
+  isFirst,
+  isLast,
+  busy,
+  api,
+  act,
+  onSetCover,
+  others,
+  onMoveTo,
+}: Props) {
+  // null: not moving; "": the chapter list is open, nothing chosen yet.
+  const [target, setTarget] = useState<string | null>(null);
   const complete = w.imageUrl !== null && w.audioUrl !== null;
   const failed = w.jobs.filter((j) => j.status === "failed");
   const translating = w.jobs.some((j) => j.type === "translate" && j.status !== "failed");
@@ -142,6 +163,17 @@ export function WordRow({ word: w, expanded, onToggle, isCover, isFirst, isLast,
                 <button
                   type="button"
                   role="menuitem"
+                  disabled={busy || others.length === 0}
+                  onClick={() => {
+                    close();
+                    setTarget("");
+                  }}
+                >
+                  Przenieś do rozdziału…
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
                   className="admin-danger"
                   disabled={busy}
                   onClick={() => {
@@ -157,6 +189,37 @@ export function WordRow({ word: w, expanded, onToggle, isCover, isFirst, isLast,
           </Popover>
         </span>
       </div>
+      {target !== null && (
+        <form
+          className="admin-form admin-move"
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            if (!target) return;
+            onMoveTo(Number(target));
+            setTarget(null);
+          }}
+        >
+          <label>
+            Przenieś do rozdziału
+            <select value={target} onChange={(e) => setTarget(e.target.value)}>
+              <option value="" disabled>
+                Wybierz rozdział
+              </option>
+              {others.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {chapterName(c)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" disabled={busy || !target}>
+            Przenieś
+          </button>
+          <button type="button" className="admin-link" onClick={() => setTarget(null)}>
+            Anuluj
+          </button>
+        </form>
+      )}
       {failed.map((j) => (
         <p key={j.type} className="admin-error">
           {JOB_LABEL[j.type]}: {j.error ?? "nieznany błąd"}

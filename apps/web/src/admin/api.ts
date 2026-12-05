@@ -120,6 +120,9 @@ export function adminApi(
     updateWord: (id: number, body: WordUpdate) => call("PATCH", `/words/${id}`, AdminWord, body),
     moveWord: (id: number, direction: "up" | "down") =>
       call("POST", `/words/${id}/move`, AdminWord.array(), { direction }),
+    /** Moves a word added to the wrong chapter; answers with the chapter it left. */
+    moveWordToChapter: (id: number, chapterId: number) =>
+      call("POST", `/words/${id}/chapter`, AdminChapterDetail, { chapterId }),
     approveWord: (id: number) => call("POST", `/words/${id}/approve`, AdminWord),
     uploadImage: (id: number, file: File, meta: ImageMeta) =>
       call("POST", `/words/${id}/image`, AdminWord, form(file, { ...meta })),

@@ -50,6 +50,7 @@ export function fakeApi(over: Partial<{ [K in keyof AdminApi]: AdminApi[K] }> = 
     addWords: vi.fn(async () => detail([])),
     updateWord: vi.fn(async () => word()),
     moveWord: vi.fn(async () => [] as AdminWord[]),
+    moveWordToChapter: vi.fn(async () => detail([])),
     approveWord: vi.fn(async () => word()),
     uploadImage: vi.fn(async () => word()),
     uploadAudio: vi.fn(async () => word()),
