@@ -72,3 +72,19 @@ test("child mixes two chapters and two kinds; both chapters get the stars", asyn
     await expect(page.getByRole("button", { name: `Rozdział ${n}` }).getByLabel("1 z 5 gwiazdek")).toBeVisible();
   }
 });
+
+test("closing or reloading the site forgets the stars and the choice", async ({ page }) => {
+  await start(page);
+  await openChapter(page, 1);
+  await openExercise(page, "snd-img");
+  await finishChoice(page);
+  await page.getByRole("button", { name: "Ćwiczenia" }).click();
+  await expect(page.locator('[data-kind="snd-img"]')).toHaveAttribute("data-done", "true");
+
+  await page.reload();
+  await start(page);
+  const ch1 = page.getByRole("button", { name: "Rozdział 1" });
+  await expect(ch1).toHaveAttribute("aria-pressed", "false");
+  await expect(ch1.getByLabel("0 z 5 gwiazdek")).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("ek.")))).toEqual([]);
+});

@@ -1,6 +1,6 @@
 import { EXERCISE_KINDS, type ExerciseKind } from "./engine/kinds.js";
 
-/** Finished exercises per chapter: `{ "<chapterId>": ["snd-img", ...] }`. Lives only on this device (spec 6.6). */
+/** Finished exercises per chapter: `{ "<chapterId>": ["snd-img", ...] }`. Kept only in the open page (spec 6.6). */
 export type Progress = Record<string, ExerciseKind[]>;
 
 export type ProgressStore = {
@@ -10,33 +10,12 @@ export type ProgressStore = {
   subscribe(fn: () => void): () => void;
 };
 
-type KeyValue = Pick<Storage, "getItem" | "setItem">;
-
-const KEY = "ek.progress.v1";
-
-function parse(raw: string | null): Progress {
-  if (!raw) return {};
-  try {
-    const data: unknown = JSON.parse(raw);
-    if (typeof data !== "object" || data === null || Array.isArray(data)) return {};
-    const out: Progress = {};
-    for (const [k, v] of Object.entries(data)) {
-      if (Array.isArray(v)) out[k] = v.filter((x): x is ExerciseKind => typeof x === "string");
-    }
-    return out;
-  } catch {
-    return {};
-  }
-}
-
-/** Storage that throws (Safari private mode, quota) or holds garbage degrades to in-memory progress. */
-export function createProgressStore(storage: KeyValue | null): ProgressStore {
+/**
+ * Stars live only while the page is open (owner's decision, v0.2.4): there are no accounts yet, so closing the
+ * site starts afresh for the next child.
+ */
+export function createProgressStore(): ProgressStore {
   let progress: Progress = {};
-  try {
-    progress = parse(storage?.getItem(KEY) ?? null);
-  } catch {
-    progress = {};
-  }
   const listeners = new Set<() => void>();
 
   return {
@@ -47,11 +26,6 @@ export function createProgressStore(storage: KeyValue | null): ProgressStore {
       const done = progress[key] ?? [];
       if (done.includes(kind)) return;
       progress = { ...progress, [key]: [...done, kind] };
-      try {
-        storage?.setItem(KEY, JSON.stringify(progress));
-      } catch {
-        // keep the in-memory copy for this session
-      }
       for (const fn of listeners) fn();
     },
     subscribe(fn) {
@@ -61,11 +35,17 @@ export function createProgressStore(storage: KeyValue | null): ProgressStore {
   };
 }
 
-export function browserProgressStore(): ProgressStore {
-  try {
-    return createProgressStore(window.localStorage);
-  } catch {
-    return createProgressStore(null);
+/** Keys where versions up to v0.2.3 kept stars and the last choice on the device. */
+const OLD_KEYS = ["ek.progress.v1", "ek.selection.v1"];
+
+/** Removes what older versions saved on the device, so nothing from before shows up again. */
+export function forgetSavedData(storage: Pick<Storage, "removeItem"> | null): void {
+  for (const key of OLD_KEYS) {
+    try {
+      storage?.removeItem(key);
+    } catch {
+      // storage blocked: there is nothing it could show either
+    }
   }
 }
 

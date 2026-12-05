@@ -6,7 +6,7 @@ export async function start(page: Page) {
   await page.getByRole("button", { name: "Start" }).click();
 }
 
-/** Leaves exactly `wanted` pressed among `stickers` (the app remembers the last choice), one tap each. */
+/** Leaves exactly `wanted` pressed among `stickers` (within one visit the app keeps the choice), one tap each. */
 async function choose(stickers: Locator, wanted: (el: Locator) => Promise<boolean>) {
   for (const el of await stickers.all()) {
     const want = await wanted(el);

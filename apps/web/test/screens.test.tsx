@@ -28,9 +28,9 @@ function mockFetch(ok = true) {
 beforeEach(() => mockFetch());
 afterEach(() => vi.unstubAllGlobals());
 
-function setup(selection = createSelectionStore(null)) {
+function setup(selection = createSelectionStore()) {
   const player = fakePlayer();
-  const progress = createProgressStore(null);
+  const progress = createProgressStore();
   const view = render(<App player={player} progress={progress} selection={selection} />);
   return { player, progress, selection, view, user: userEvent.setup() };
 }
@@ -225,7 +225,7 @@ test("exercise stars show kinds done in every chosen chapter", async () => {
 });
 
 test("the choice is remembered on this device", async () => {
-  const selection = createSelectionStore(null);
+  const selection = createSelectionStore();
   const first = setup(selection);
   await openChapters(first.user, 2, 1);
   await first.user.click(card("txt-img"));

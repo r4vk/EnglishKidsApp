@@ -21,8 +21,8 @@ przechodzić jeden rozdział i jeden typ na raz. Sesja jest generowana ze słów
    po kolei według menu; przed każdym nowym typem gra jego polecenie. Jeden typ = dotychczasowe zachowanie.
 4. **Gwiazdki:** ukończona sesja oznacza jako zrobione każdą parę (rozdział, typ), która w niej była. Na
    ekranie ćwiczeń gwiazdka przy typie świeci, gdy ten typ jest zrobiony we wszystkich zaznaczonych rozdziałach.
-5. **Pamięć wyboru:** ostatnio zaznaczone rozdziały i typy zapisują się na urządzeniu (`localStorage`,
-   `ek.selection.v1`) i są zaznaczone przy następnym wejściu (rozdziały, których już nie ma, wypadają).
+5. **Pamięć wyboru:** zaznaczone rozdziały i typy trzyma tylko otwarta strona; nowe wejście zaczyna bez
+   zaznaczeń (od v0.2.4, decyzja właściciela; wcześniej zapisywały się w `localStorage`, `ek.selection.v1`).
 6. **Polecenia głosowe:** „Wybierz jeden rozdział albo kilka. Potem dotknij strzałki.” oraz „Wybierz
    ćwiczenia. Potem dotknij strzałki.”, nagrane jak pozostałe (OpenAI, od v0.2.1 głos fable jak słówka, tempo 1,1).
 

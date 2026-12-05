@@ -3,10 +3,10 @@ import { AudioProvider, usePlayer } from "./audio/AudioProvider.js";
 import type { Player } from "./audio/player.js";
 import { useContent } from "./content.js";
 import { pickReserve } from "./engine/questions.js";
-import { browserSelectionStore, type SelectionStore, sessionWords } from "./engine/selection.js";
+import { createSelectionStore, type SelectionStore, sessionWords } from "./engine/selection.js";
 import { ModuleRunner } from "./exercises/ModuleRunner.js";
 import { type Screen, useNav } from "./nav.js";
-import { browserProgressStore, type ProgressStore } from "./progress.js";
+import { createProgressStore, type ProgressStore } from "./progress.js";
 import { ChaptersScreen } from "./screens/ChaptersScreen.js";
 import { CreditsScreen } from "./screens/CreditsScreen.js";
 import { DoneScreen } from "./screens/DoneScreen.js";
@@ -64,8 +64,8 @@ export function App({
   progress?: ProgressStore;
   selection?: SelectionStore;
 }) {
-  const [store] = useState(() => progress ?? browserProgressStore());
-  const [choice] = useState(() => selection ?? browserSelectionStore());
+  const [store] = useState(() => progress ?? createProgressStore());
+  const [choice] = useState(() => selection ?? createSelectionStore());
   return (
     <AudioProvider player={player}>
       <Child store={store} choice={choice} />

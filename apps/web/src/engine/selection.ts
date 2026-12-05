@@ -45,49 +45,13 @@ export function kindsDone(progress: Progress, chapterIds: readonly number[]): Ex
 export type Selection = { chapters: number[]; kinds: ExerciseKind[] };
 export type SelectionStore = { get(): Selection; set(selection: Selection): void };
 
-type KeyValue = Pick<Storage, "getItem" | "setItem">;
-const KEY = "ek.selection.v1";
-
-function parse(raw: string | null): Selection {
-  const empty: Selection = { chapters: [], kinds: [] };
-  if (!raw) return empty;
-  try {
-    const data = JSON.parse(raw) as { chapters?: unknown; kinds?: unknown };
-    if (!Array.isArray(data.chapters) || !Array.isArray(data.kinds)) return empty;
-    return {
-      chapters: data.chapters.filter((x): x is number => Number.isInteger(x)).slice(0, MAX_CHAPTERS),
-      kinds: EXERCISE_KINDS.filter((k) => (data.kinds as unknown[]).includes(k)),
-    };
-  } catch {
-    return empty;
-  }
-}
-
-/** The last choice on this device, offered again next time. Broken or missing storage means no memory. */
-export function createSelectionStore(storage: KeyValue | null): SelectionStore {
-  let current: Selection;
-  try {
-    current = parse(storage?.getItem(KEY) ?? null);
-  } catch {
-    current = parse(null);
-  }
+/** The chapters and kinds chosen in this visit; a fresh visit starts with nothing chosen (spec 6.6). */
+export function createSelectionStore(): SelectionStore {
+  let current: Selection = { chapters: [], kinds: [] };
   return {
     get: () => current,
     set(selection) {
       current = selection;
-      try {
-        storage?.setItem(KEY, JSON.stringify(selection));
-      } catch {
-        // remembered for this visit only
-      }
     },
   };
-}
-
-export function browserSelectionStore(): SelectionStore {
-  try {
-    return createSelectionStore(window.localStorage);
-  } catch {
-    return createSelectionStore(null);
-  }
 }

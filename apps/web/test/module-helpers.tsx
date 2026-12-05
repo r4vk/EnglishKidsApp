@@ -35,7 +35,7 @@ export function renderSession(
 ) {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const player = fakePlayer();
-  const progress = createProgressStore(null);
+  const progress = createProgressStore();
   const onDone = vi.fn();
   const onBack = vi.fn();
   render(

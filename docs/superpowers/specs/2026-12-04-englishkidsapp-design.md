@@ -175,7 +175,9 @@ media idą z Cloudflare, baza dostaje najwyżej 1 zapytanie na 30 s.
 
 ### 6.6 Postęp [decyzja]
 
-Tylko w przeglądarce urządzenia (`localStorage`): ukończone pary (rozdział, rodzaj ćwiczenia) → gwiazdki.
+Tylko w otwartej stronie: ukończone pary (rozdział, rodzaj ćwiczenia) → gwiazdki. Zamknięcie albo odświeżenie
+strony zaczyna od zera (decyzja właściciela, v0.2.4: nie ma jeszcze kont ani uczniów, więc urządzenie niczego nie
+pamięta; wersje do v0.2.3 trzymały gwiazdki w `localStorage`, v0.2.4 usuwa te zapisy przy starcie).
 Żadnych danych o dziecku na serwerze, żadnych ciasteczek, żadnej analityki.
 
 ## 7. Jak działa — część administratora
