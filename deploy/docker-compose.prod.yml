@@ -7,7 +7,7 @@
 # Migracje uruchamia proces app przy starcie; worker czeka, aż app będzie zdrowa.
 name: englishkids
 
-x-image: &image ghcr.io/r4vk/englishkidsapp:v0.2.2 # PIN — podmień przy promocji
+x-image: &image ghcr.io/r4vk/englishkidsapp:v0.2.3 # PIN — podmień przy promocji
 
 x-common: &common
   image: *image

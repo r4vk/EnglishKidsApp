@@ -87,7 +87,7 @@ cd /srv/englishkids
 docker compose pull
 docker compose up -d
 docker compose ps          # app: healthy, worker: running
-docker compose logs worker # "englishkids worker 0.2.2 started (openai, budget $5/month)"
+docker compose logs worker # "englishkids worker 0.2.3 started (openai, budget $5/month)"
 ```
 
 Produkcja startuje pusta: treści dodaje się w panelu. Przykładowe rozdziały z repo to treść demonstracyjna;
