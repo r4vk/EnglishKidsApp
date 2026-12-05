@@ -17,7 +17,9 @@
   --tap: 64px;
   --margin-x: clamp(18px, 4vw, 44px);
   --chip: clamp(36px, 9vw, 52px);
-  --stimulus: clamp(120px, 26vmin, 210px);
+  /* Exercise pictures grow with the screen: limited by height on wide screens, by width on narrow ones. */
+  --stimulus: clamp(120px, min(42vh, 30vw), 380px);
+  --option-h: clamp(104px, 30vh, 300px);
   --speaker-small: clamp(72px, 13vmin, 104px);
 }
 
@@ -437,11 +439,11 @@ button:focus-visible {
 /* ---------- exercises ---------- */
 .play {
   width: 100%;
-  max-width: 1000px;
+  max-width: 1280px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(22px, 5vw, 64px);
+  gap: clamp(22px, 4vw, 64px);
 }
 .prompt-card {
   flex: none;
@@ -451,31 +453,33 @@ button:focus-visible {
   place-items: center;
 }
 .prompt-card img {
-  width: 80%;
-  height: 80%;
+  width: 86%;
+  height: 86%;
+  object-fit: contain;
 }
 .prompt-card .word {
-  font-size: clamp(34px, 7vmin, 60px);
+  font-size: clamp(34px, 8vmin, 76px);
 }
 .options {
   flex: 1;
-  max-width: 580px;
+  max-width: 840px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: clamp(12px, 2.6vw, 24px);
 }
 .option {
-  min-height: clamp(104px, 21vmin, 180px);
+  min-height: var(--option-h);
   display: grid;
   place-items: center;
   transition: opacity 0.2s;
 }
 .option img {
-  width: clamp(70px, 14vmin, 130px);
-  height: auto;
+  width: 86%;
+  height: calc(var(--option-h) * 0.8);
+  object-fit: contain;
 }
 .option .word {
-  font-size: clamp(28px, 5.4vmin, 46px);
+  font-size: clamp(28px, 6vmin, 60px);
 }
 .sound-rows {
   display: flex;
@@ -579,7 +583,7 @@ button:focus-visible {
 .match {
   position: relative;
   width: 100%;
-  max-width: 720px;
+  max-width: 1100px;
   display: flex;
   justify-content: space-between;
   touch-action: none;
@@ -590,23 +594,24 @@ button:focus-visible {
   gap: clamp(14px, 3vh, 28px);
 }
 .match-item {
-  width: clamp(100px, 20vmin, 160px);
-  height: clamp(78px, 14vmin, 116px);
+  /* up to four in a column must fit under the top bar */
+  width: clamp(100px, min(26vh, 30vw), 280px);
+  height: clamp(78px, 19vh, 200px);
   display: grid;
   place-items: center;
   touch-action: none;
 }
 .match-item img {
-  width: 62%;
-  height: 82%;
+  width: 84%;
+  height: 86%;
   object-fit: contain;
   pointer-events: none;
 }
 .match-item .word {
-  font-size: clamp(24px, 4.6vmin, 40px);
+  font-size: clamp(24px, 5vmin, 52px);
 }
 .speaker.match-item {
-  width: clamp(78px, 14vmin, 116px);
+  width: clamp(78px, 19vh, 200px);
   border-radius: 50%;
   transform: none;
 }
@@ -637,6 +642,10 @@ button:focus-visible {
   opacity: 0.5;
 }
 @media (max-width: 599px) {
+  :root {
+    --stimulus: clamp(120px, min(30vh, 55vw), 300px);
+    --option-h: clamp(104px, 22vh, 220px);
+  }
   .play {
     flex-direction: column;
     gap: 26px;
