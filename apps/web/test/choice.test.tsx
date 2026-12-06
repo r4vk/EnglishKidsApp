@@ -26,7 +26,7 @@ test("a wrong tap shakes and keeps the question until the right answer", async (
   expect(stimulusId()).toBe(1);
 });
 
-test("a word put right after a mistake counts: the session does not ask it again", async () => {
+test("a word put right after a mistake moves on, but the kind earns no star", async () => {
   const { user, onDone, progress } = renderModule("snd-img");
   await settle();
   await user.click(wrongOption(2));
@@ -36,7 +36,7 @@ test("a word put right after a mistake counts: the session does not ask it again
   await user.click(option(1));
   await settle();
   expect(onDone).toHaveBeenCalledTimes(1);
-  expect(progress.isDone(1, "snd-img")).toBe(true);
+  expect(progress.isDone(1, "snd-img")).toBe(false);
 });
 
 test("finishing all words saves the star and calls onDone", async () => {
@@ -114,4 +114,31 @@ test("distractors come only from the chapter and its prefetched reserve", async 
   await settle();
   const ids = [...document.querySelectorAll<HTMLElement>("[data-option]")].map((e) => Number(e.dataset.wordId));
   expect(ids.sort()).toEqual([1, 2, 5]);
+});
+
+test("sound to picture: after a mistake an abc button under the speaker shows how the word is written", async () => {
+  const { user } = renderModule("snd-img");
+  await settle();
+  expect(screen.queryByRole("button", { name: "Pokaż napis" })).not.toBeInTheDocument();
+  await user.click(wrongOption(2));
+  await settle();
+  expect(screen.queryByText("dog")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Pokaż napis" }));
+  expect(screen.getByText("dog")).toBeInTheDocument();
+  await user.click(option(2));
+  await settle();
+  expect(screen.queryByRole("button", { name: "Pokaż napis" })).not.toBeInTheDocument();
+  expect(screen.queryByText("cat")).not.toBeInTheDocument();
+});
+
+test("other kinds give no abc hint after a mistake", async () => {
+  for (const kind of ["snd-txt", "img-snd", "txt-img"] as const) {
+    const { user, unmount } = renderModule(kind);
+    await settle();
+    await user.click(wrongOption(stimulusId()));
+    await settle();
+    expect(screen.queryByRole("button", { name: "Pokaż napis" })).not.toBeInTheDocument();
+    unmount();
+    vi.useRealTimers();
+  }
 });

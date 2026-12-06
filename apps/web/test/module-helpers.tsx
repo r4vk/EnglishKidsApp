@@ -38,7 +38,7 @@ export function renderSession(
   const progress = createProgressStore();
   const onDone = vi.fn();
   const onBack = vi.fn();
-  render(
+  const view = render(
     <AudioProvider player={player}>
       <ModuleRunner
         words={sessionWords(content, chapterIds)}
@@ -53,7 +53,7 @@ export function renderSession(
     </AudioProvider>,
   );
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-  return { player, progress, onDone, onBack, user };
+  return { player, progress, onDone, onBack, user, unmount: view.unmount };
 }
 
 export const stimulusId = () => Number(document.querySelector<HTMLElement>("[data-stimulus]")?.dataset.wordId);

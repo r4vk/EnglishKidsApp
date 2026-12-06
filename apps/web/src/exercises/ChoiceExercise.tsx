@@ -16,6 +16,9 @@ export function ChoiceExercise({ kind, round, pool, introDone, onCorrect, onWron
   const [solved, setSolved] = useState(false);
   const [oops, setOops] = useState<number | null>(null);
   const [heard, setHeard] = useState<number | null>(null);
+  // Sound → picture only: after a mistake, "abc" under the speaker can show how the word is written.
+  const hints = kind === "snd-img";
+  const [hint, setHint] = useState<"none" | "offered" | "shown">("none");
   const locked = useRef(false);
   const timers = useRef<number[]>([]);
 
@@ -33,6 +36,7 @@ export function ChoiceExercise({ kind, round, pool, introDone, onCorrect, onWron
       timers.current.push(window.setTimeout(() => onRoundDone([target.id]), ANSWER_PAUSE_MS));
     } else {
       onWrong(target.id);
+      if (hints) setHint((h) => (h === "none" ? "offered" : h));
       setOops(w.id);
       timers.current.push(window.setTimeout(() => setOops((o) => (o === w.id ? null : o)), 500));
     }
@@ -50,7 +54,20 @@ export function ChoiceExercise({ kind, round, pool, introDone, onCorrect, onWron
   return (
     <div className="play" data-testid="exercise" data-kind={kind}>
       {info.stimulus === "snd" && (
-        <SpeakerButton url={target.audioUrl} size="var(--stimulus)" wordId={target.id} stimulus />
+        <div className="stimulus-col">
+          <SpeakerButton url={target.audioUrl} size="var(--stimulus)" wordId={target.id} stimulus />
+          {hint === "offered" && (
+            <button
+              type="button"
+              className="sticker hint-btn"
+              aria-label="Pokaż napis"
+              onClick={() => setHint("shown")}
+            >
+              abc
+            </button>
+          )}
+          {hint === "shown" && <span className="sticker hint-word">{target.text}</span>}
+        </div>
       )}
       {info.stimulus === "img" && (
         <div className="sticker prompt-card p-img tilt-l" data-stimulus data-word-id={target.id}>

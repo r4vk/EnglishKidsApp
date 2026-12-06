@@ -11,18 +11,35 @@ import {
   start,
 } from "./helpers.js";
 
-test("child completes a choice module with one mistake and earns a star", async ({ page }) => {
+test("child completes a choice module without a mistake and earns a star", async ({ page }) => {
   await start(page);
   await openChapter(page, 1);
   await openExercise(page, "snd-img");
-  await answerWrong(page);
-  await expect(page.locator(".oops")).toHaveCount(1);
   await finishChoice(page);
+  await expect(page.getByTestId("bravo")).toBeVisible();
 
   await page.getByRole("button", { name: "Ćwiczenia" }).click();
   await expect(page.locator('[data-kind="snd-img"]')).toHaveAttribute("data-done", "true");
   await page.getByRole("button", { name: "Wstecz" }).click();
   await expect(page.getByRole("button", { name: "Rozdział 1" }).getByLabel("1 z 5 gwiazdek")).toBeVisible();
+});
+
+test("a mistake shows the abc hint, costs the star and puts the word on the summary", async ({ page }) => {
+  await start(page);
+  await openChapter(page, 1);
+  await openExercise(page, "snd-img");
+  await answerWrong(page);
+  await expect(page.locator(".oops")).toHaveCount(1);
+  await page.getByRole("button", { name: "Pokaż napis" }).click();
+  const text = await page.locator(".hint-word").textContent();
+  await finishChoice(page);
+
+  await expect(page.getByTestId("bravo")).toHaveCount(0);
+  const repeat = page.getByRole("list", { name: "Do powtórki" }).getByRole("listitem");
+  await expect(repeat).toHaveCount(1);
+  await expect(repeat).toHaveText(text ?? "");
+  await page.getByRole("button", { name: "Ćwiczenia" }).click();
+  await expect(page.locator('[data-kind="snd-img"]')).toHaveAttribute("data-done", "false");
 });
 
 test("child completes the line matching module", async ({ page }) => {

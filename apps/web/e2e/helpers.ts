@@ -44,7 +44,8 @@ export async function openExercise(page: Page, kind: ExerciseKind) {
   await openExercises(page, kind);
 }
 
-const bravo = (page: Page) => page.getByTestId("bravo");
+/** The end-of-session screen; the star sticker on it shows only after a session without a mistake. */
+const doneScreen = (page: Page) => page.getByTestId("done");
 
 async function stimulusId(page: Page) {
   return page.locator("[data-stimulus]").getAttribute("data-word-id");
@@ -63,17 +64,17 @@ export async function answerWrong(page: Page) {
 }
 
 export async function finishChoice(page: Page) {
-  for (let i = 0; i < 40 && !(await bravo(page).isVisible()); i++) await answerChoice(page);
-  await expect(bravo(page)).toBeVisible();
+  for (let i = 0; i < 40 && !(await doneScreen(page).isVisible()); i++) await answerChoice(page);
+  await expect(doneScreen(page)).toBeVisible();
 }
 
 export async function finishYesNo(page: Page) {
-  for (let i = 0; i < 40 && !(await bravo(page).isVisible()); i++) {
+  for (let i = 0; i < 40 && !(await doneScreen(page).isVisible()); i++) {
     const matches = await page.locator("[data-stimulus]").getAttribute("data-matches");
     await page.getByRole("button", { name: matches === "true" ? "Tak" : "Nie", exact: true }).click();
     await expect(page.locator(".ok-mark")).toHaveCount(0);
   }
-  await expect(bravo(page)).toBeVisible();
+  await expect(doneScreen(page)).toBeVisible();
 }
 
 async function centre(page: Page, selector: string) {
@@ -84,7 +85,7 @@ async function centre(page: Page, selector: string) {
 
 /** Draws a line from every picture to its partner, round after round, until the reward screen. */
 export async function connectAll(page: Page) {
-  for (let round = 0; round < 10 && !(await bravo(page).isVisible()); round++) {
+  for (let round = 0; round < 10 && !(await doneScreen(page).isVisible()); round++) {
     const ids = await page
       .locator('[data-side="left"]')
       .evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.wordId));
@@ -99,5 +100,5 @@ export async function connectAll(page: Page) {
     }
     await expect(page.locator('[data-side="left"].linked')).toHaveCount(0);
   }
-  await expect(bravo(page)).toBeVisible();
+  await expect(doneScreen(page)).toBeVisible();
 }

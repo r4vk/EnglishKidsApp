@@ -19,7 +19,8 @@ przechodzić jeden rozdział i jeden typ na raz. Sesja jest generowana ze słów
    (małe rozdziały), idą jeszcze raz, tylko dla brakujących typów. Te same słówka (ten sam tekst) z dwóch
    rozdziałów liczą się raz. Typy zmieniają się blokami po ok. 4 słówka (jedna runda łączenia albo 4 pytania),
    po kolei według menu; przed każdym nowym typem gra jego polecenie. Jeden typ = dotychczasowe zachowanie.
-4. **Gwiazdki:** ukończona sesja oznacza jako zrobione każdą parę (rozdział, typ), która w niej była. Na
+4. **Gwiazdki:** ukończona sesja oznacza jako zrobione każdą parę (rozdział, typ), która w niej była, poza typami,
+   w których padł choć jeden błąd (od v0.2.5, spec 6.2). Na
    ekranie ćwiczeń gwiazdka przy typie świeci, gdy ten typ jest zrobiony we wszystkich zaznaczonych rozdziałach.
 5. **Pamięć wyboru:** zaznaczone rozdziały i typy trzyma tylko otwarta strona; nowe wejście zaczyna bez
    zaznaczeń (od v0.2.4, decyzja właściciela; wcześniej zapisywały się w `localStorage`, `ek.selection.v1`).

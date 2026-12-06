@@ -167,13 +167,14 @@ function ChildScreen({
           reserve={reserve}
           progress={store}
           onBack={back}
-          onDone={() => open({ name: "done", chapterIds, kinds })}
+          onDone={(result) => open({ name: "done", chapterIds, kinds, result })}
         />
       );
     }
     case "done":
       return (
         <DoneScreen
+          result={screen.result}
           onAgain={() => open({ name: "module", chapterIds: screen.chapterIds, kinds: screen.kinds })}
           onHome={back}
         />

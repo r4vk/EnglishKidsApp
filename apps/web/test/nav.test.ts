@@ -6,7 +6,14 @@ const back = (s: Screen) => navReducer(s, { type: "back" });
 test("back from a session returns to the exercises of the same chapters", () => {
   const exercises = { name: "exercises", chapterIds: [3, 1] };
   expect(back({ name: "module", chapterIds: [3, 1], kinds: ["snd-img"] })).toEqual(exercises);
-  expect(back({ name: "done", chapterIds: [3, 1], kinds: ["snd-img", "yes-no"] })).toEqual(exercises);
+  expect(
+    back({
+      name: "done",
+      chapterIds: [3, 1],
+      kinds: ["snd-img", "yes-no"],
+      result: { total: 2, firstTry: 2, missed: [] },
+    }),
+  ).toEqual(exercises);
 });
 
 test("back from exercises returns to chapters", () => {

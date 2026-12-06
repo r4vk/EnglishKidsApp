@@ -108,7 +108,14 @@ Moduł:       polecenie głosowe PL → pytania → nagroda → powrót do listy
 - Błąd: delikatny dźwięk + potrząśnięcie, dziecko próbuje dalej, aż trafi; poprawka zalicza słówko, nie
   wraca ono na koniec kolejki. Brak restartu modułu. (Zmiana v0.2.1 na prośbę właściciela; wcześniej
   słówko z błędem trzeba było jeszcze raz zaliczyć bez błędu.)
-- Moduł kończy się, gdy wszystkie słówka są zaliczone → animacja + gwiazdka.
+- Gwiazdka tylko za trafienie za pierwszym razem (v0.2.5, decyzja właściciela): jeden błąd w danym rodzaju
+  ćwiczenia odbiera gwiazdkę temu rodzajowi (we wszystkich rozdziałach sesji); pozostałe rodzaje sesji ją dostają.
+  W łączeniu w pary błąd liczy się słówku, od którego dziecko pociągnęło linię.
+- „Głośniczek → obrazek”: po pierwszym błędzie w pytaniu pod głośniczkiem pojawia się przycisk „abc”, który
+  pokazuje, jak słówko się pisze (v0.2.5). W innych rodzajach podpowiedzi nie ma.
+- Moduł kończy się, gdy wszystkie słówka są zaliczone → ekran końcowy: licznik „ile słówek za pierwszym razem /
+  ile słówek w sesji” i pod nim lista słówek z błędem (obrazek, napis, głośniczek). Bez błędu: fanfara, „Brawo!”
+  i gwiazdka; z błędami: samo „Brawo!”, bez gwiazdki i fanfary (v0.2.5).
 - Wyjście w połowie = brak gwiazdki, bez zapisu stanu częściowego. [propozycja]
 
 ### 6.3 Rodzaje ćwiczeń

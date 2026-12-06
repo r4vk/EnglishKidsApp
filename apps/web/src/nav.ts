@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import type { ExerciseKind } from "./engine/kinds.js";
+import type { SessionResult } from "./exercises/ModuleRunner.js";
 
 /** Screens of the child part. No URL routing: every visit starts at Start, which also unlocks audio. */
 export type Screen =
@@ -7,7 +8,7 @@ export type Screen =
   | { name: "chapters" }
   | { name: "exercises"; chapterIds: number[] }
   | { name: "module"; chapterIds: number[]; kinds: ExerciseKind[] }
-  | { name: "done"; chapterIds: number[]; kinds: ExerciseKind[] }
+  | { name: "done"; chapterIds: number[]; kinds: ExerciseKind[]; result: SessionResult }
   | { name: "credits" };
 
 export type NavAction = { type: "open"; to: Screen } | { type: "back" };

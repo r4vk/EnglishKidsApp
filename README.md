@@ -2,7 +2,8 @@
 
 Aplikacja przeglądarkowa do nauki angielskich słówek dla dzieci z pierwszej klasy — takich, które
 jeszcze nie czytają. Dziecko wybiera rozdział z podręcznika i ćwiczy łączenie obrazka, napisu
-i wymowy, aż zrobi wszystko bezbłędnie. Działa na komputerze, tablecie i telefonie, bez logowania.
+i wymowy. Gwiazdkę dostaje za ćwiczenie zrobione bez błędu, a na koniec widzi, ile słówek trafiło za pierwszym
+razem, i listę słówek do powtórki. Działa na komputerze, tablecie i telefonie, bez logowania.
 
 Administrator zakłada rozdziały i słówka; obrazki (wyszukane na wolnych licencjach albo wygenerowane
 przez AI) i wymowę system przygotowuje raz, po zapisie słówka, a admin je zatwierdza.

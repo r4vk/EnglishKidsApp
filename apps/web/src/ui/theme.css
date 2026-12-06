@@ -460,6 +460,24 @@ button:focus-visible {
 .prompt-card .word {
   font-size: clamp(34px, 8vmin, 76px);
 }
+.stimulus-col {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(12px, 2vh, 20px);
+}
+.hint-btn,
+.hint-word {
+  min-height: var(--tap);
+  min-width: calc(var(--tap) * 1.6);
+  padding: 6px 20px;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  font-weight: 700;
+  font-size: clamp(26px, 5vmin, 44px);
+}
 .options {
   flex: 1;
   max-width: 840px;
@@ -540,6 +558,57 @@ button:focus-visible {
 .bravo svg {
   width: 78%;
   height: 78%;
+}
+.done-body {
+  flex-direction: column;
+  gap: 28px;
+}
+.score {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 26px;
+  font-size: clamp(34px, 7vmin, 56px);
+  font-weight: 700;
+  color: var(--ink);
+}
+.score svg {
+  width: 1em;
+  height: 1em;
+  color: var(--ok);
+}
+/* Words with a mistake: picture, text and speaker, to look at and listen to once more. */
+.repeat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 960px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: clamp(12px, 2.4vw, 22px);
+}
+.repeat-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+}
+.repeat-item img {
+  width: clamp(72px, 14vmin, 120px);
+  height: clamp(72px, 14vmin, 120px);
+  object-fit: contain;
+  flex: none;
+}
+.repeat-item .word {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(26px, 5vmin, 40px);
+  overflow-wrap: break-word;
+}
+.repeat-item .speaker {
+  flex: none;
+  transform: none;
 }
 .big-btn {
   width: clamp(84px, 14vmin, 112px);
